@@ -31,6 +31,8 @@ mkdir -p ~/.local/bin && tar xzf afuse-macos-universal.tar.gz -C ~/.local/bin &&
 cargo install --git https://github.com/topkyo/agent-fuse.git
 
 # Agent Skill 一行安装（Claude Code 读取 ~/.claude/skills/；其他 Agent 可用通用路径 ~/.agents/skills/agent-fuse/）：
+/plugin install agent-fuse --marketplace topkyo/agent-fuse   # Claude Code 2.1.275+：以原生插件方式安装 SKILL.md
+# 或手动复制文件：
 mkdir -p ~/.claude/skills/agent-fuse && curl -fsSL https://raw.githubusercontent.com/topkyo/agent-fuse/v0.6.4/SKILL.md -o ~/.claude/skills/agent-fuse/SKILL.md
 # 可选自动快照钩子：`afuse hook zsh` 覆盖 Claude Code、Cursor、Codex、Gemini CLI、Aider；`afuse hook claude` 输出 PreToolUse 钩子
 

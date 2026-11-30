@@ -1,0 +1,10 @@
+{
+  "name": "agent-fuse",
+  "version": "0.6.4",
+  "description": "Take an APFS copy-on-write snapshot before risky agent edits and restore uncommitted files in place on macOS.",
+  "author": { "name": "topkyo", "url": "https://github.com/topkyo" },
+  "homepage": "https://agentfuse.topkyo.dev/",
+  "repository": "https://github.com/topkyo/agent-fuse",
+  "license": "MIT",
+  "keywords": ["macos", "apfs", "snapshot", "undo", "claude-code", "safety"]
+}

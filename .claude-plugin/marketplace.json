@@ -1,0 +1,15 @@
+{
+  "name": "agent-fuse",
+  "owner": {
+    "name": "topkyo",
+    "url": "https://github.com/topkyo"
+  },
+  "description": "APFS snapshot and in-place restore skill for coding agents on macOS.",
+  "plugins": [
+    {
+      "name": "agent-fuse",
+      "source": "./",
+      "description": "Skill that snapshots the workspace with the MIT afuse CLI before destructive commands and restores files in place."
+    }
+  ]
+}

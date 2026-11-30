@@ -31,6 +31,8 @@ mkdir -p ~/.local/bin && tar xzf afuse-macos-universal.tar.gz -C ~/.local/bin &&
 cargo install --git https://github.com/topkyo/agent-fuse.git
 
 # Agent Skill (one line; Claude Code reads ~/.claude/skills/, other agents can use ~/.agents/skills/agent-fuse/):
+/plugin install agent-fuse --marketplace topkyo/agent-fuse   # Claude Code 2.1.275+: installs SKILL.md as a native plugin
+# Or copy the file manually:
 mkdir -p ~/.claude/skills/agent-fuse && curl -fsSL https://raw.githubusercontent.com/topkyo/agent-fuse/v0.6.4/SKILL.md -o ~/.claude/skills/agent-fuse/SKILL.md
 # Opt-in auto-snapshot hooks: `afuse hook zsh` covers Claude Code, Cursor, Codex, Gemini CLI and Aider; `afuse hook claude` prints a PreToolUse hook
 
