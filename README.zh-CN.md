@@ -23,10 +23,16 @@ $ afuse guard --max-delete 5 --auto-rollback -- sh -c 'rm -rf src/*'
 ## 10 秒快速安装（支持 macOS 12+ APFS · `arm64` 与 `x86_64`）
 
 ```bash
-# 方式 A（100% MIT 开源 CLI：源码编译或下载双架构静态二进制包）：
+# 方式 A（100% MIT 开源 CLI，免装 Rust）：下载 v0.6.4 双架构预编译包，校验后装入 ~/.local/bin
+cd "$(mktemp -d)" && curl -fsSL -O https://github.com/topkyo/agent-fuse/releases/download/v0.6.4/afuse-macos-universal.tar.gz -O https://github.com/topkyo/agent-fuse/releases/download/v0.6.4/SHA256SUMS.txt
+shasum -a 256 -c SHA256SUMS.txt --ignore-missing   # 必须输出 "afuse-macos-universal.tar.gz: OK"
+mkdir -p ~/.local/bin && tar xzf afuse-macos-universal.tar.gz -C ~/.local/bin && ~/.local/bin/afuse --version
+# 或从源码编译（零外部 Rust 依赖库）：
 cargo install --git https://github.com/topkyo/agent-fuse.git
-# 或在本地工作区直接离线编译（零外部 Rust 依赖库，100% 离线构建）：
-cargo install --path .
+
+# Agent Skill 一行安装（Claude Code 读取 ~/.claude/skills/；其他 Agent 可用通用路径 ~/.agents/skills/agent-fuse/）：
+mkdir -p ~/.claude/skills/agent-fuse && curl -fsSL https://raw.githubusercontent.com/topkyo/agent-fuse/v0.6.4/SKILL.md -o ~/.claude/skills/agent-fuse/SKILL.md
+# 可选自动快照钩子：`afuse hook zsh` 覆盖 Claude Code、Cursor、Codex、Gemini CLI、Aider；`afuse hook claude` 输出 PreToolUse 钩子
 
 # 方式 B（AgentFuse Pro 原生桌面端 + 内嵌 afuse CLI，需 Homebrew 7+；最后一行在 Apple 公证前解除隔离）：
 brew tap topkyo/tap

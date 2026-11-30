@@ -23,10 +23,16 @@ $ afuse guard --max-delete 5 --auto-rollback -- sh -c 'rm -rf src/*'
 ## Install in 10 Seconds (macOS 12+ APFS · `arm64` & `x86_64`)
 
 ```bash
-# Option A (100% MIT Open-Source CLI only: build from source or download Universal tarball):
+# Option A (100% MIT Open-Source CLI only, no Rust toolchain): verified Universal v0.6.4 binary into ~/.local/bin
+cd "$(mktemp -d)" && curl -fsSL -O https://github.com/topkyo/agent-fuse/releases/download/v0.6.4/afuse-macos-universal.tar.gz -O https://github.com/topkyo/agent-fuse/releases/download/v0.6.4/SHA256SUMS.txt
+shasum -a 256 -c SHA256SUMS.txt --ignore-missing   # must print "afuse-macos-universal.tar.gz: OK"
+mkdir -p ~/.local/bin && tar xzf afuse-macos-universal.tar.gz -C ~/.local/bin && ~/.local/bin/afuse --version
+# Or build from source (zero external Rust crates):
 cargo install --git https://github.com/topkyo/agent-fuse.git
-# Or from local checkout (zero external Rust crates, 100% offline):
-cargo install --path .
+
+# Agent Skill (one line; Claude Code reads ~/.claude/skills/, other agents can use ~/.agents/skills/agent-fuse/):
+mkdir -p ~/.claude/skills/agent-fuse && curl -fsSL https://raw.githubusercontent.com/topkyo/agent-fuse/v0.6.4/SKILL.md -o ~/.claude/skills/agent-fuse/SKILL.md
+# Opt-in auto-snapshot hooks: `afuse hook zsh` covers Claude Code, Cursor, Codex, Gemini CLI and Aider; `afuse hook claude` prints a PreToolUse hook
 
 # Option B (AgentFuse Pro App + embedded afuse CLI, Homebrew 7+; the last line clears quarantine until Apple notarization lands):
 brew tap topkyo/tap

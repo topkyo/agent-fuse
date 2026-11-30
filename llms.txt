@@ -27,8 +27,17 @@ Autonomous CLI coding agents run `rm -rf`, `mv`, or mass file overwrites on dirt
 
 ## Installation & Quickstart
 ```bash
+# MIT CLI v0.6.4 prebuilt Universal binary, no Rust toolchain (verify SHA-256, then install to ~/.local/bin):
+cd "$(mktemp -d)" && curl -fsSL -O https://github.com/topkyo/agent-fuse/releases/download/v0.6.4/afuse-macos-universal.tar.gz -O https://github.com/topkyo/agent-fuse/releases/download/v0.6.4/SHA256SUMS.txt
+shasum -a 256 -c SHA256SUMS.txt --ignore-missing
+mkdir -p ~/.local/bin && tar xzf afuse-macos-universal.tar.gz -C ~/.local/bin
+
 # MIT CLI from source (macOS 12+ APFS, 0 external crates):
 cargo install --git https://github.com/topkyo/agent-fuse.git
+
+# Agent Skill in one line (Claude Code: ~/.claude/skills/; generic agents: ~/.agents/skills/agent-fuse/):
+mkdir -p ~/.claude/skills/agent-fuse && curl -fsSL https://raw.githubusercontent.com/topkyo/agent-fuse/v0.6.4/SKILL.md -o ~/.claude/skills/agent-fuse/SKILL.md
+# Opt-in hooks: `afuse hook zsh` covers Claude Code, Cursor, Codex, Gemini CLI, Aider; `afuse hook claude` prints a PreToolUse hook.
 
 # Native AppKit Pro app + embedded afuse CLI (Homebrew 7+; last line clears quarantine before notarization):
 brew tap topkyo/tap
