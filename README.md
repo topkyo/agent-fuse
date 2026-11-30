@@ -4,7 +4,7 @@
 
 **APFS Copy-on-Write Workspace Time Machine, Opt-In Agent Hooks & Runaway Circuit Breaker for AI Coding Agents.**
 
-![AgentFuse Native AppKit Control Window & Timeline Drawer](./assets/app-preview.png)
+![AgentFuse Native AppKit Control Window & Timeline Drawer](./assets/app-preview-en.png)
 
 ![agent-fuse 5-Second Conflict & Recovery Flow](./assets/conflict-demo.svg)
 
