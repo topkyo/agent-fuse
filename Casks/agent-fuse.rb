@@ -12,8 +12,9 @@ cask "agent-fuse" do
   app "AgentFuse.app"
   binary "#{appdir}/AgentFuse.app/Contents/MacOS/afuse"
 
-  # Pre-notarization note: install with `brew install --cask --no-quarantine topkyo/tap/agent-fuse`
-  # prior to Apple Developer ID notarization cutover.
+  # Pre-notarization install (Homebrew 7+):
+  #   brew tap topkyo/tap && brew trust topkyo/tap && brew install --cask agent-fuse
+  #   xattr -dr com.apple.quarantine /Applications/AgentFuse.app
 
   zap trash: [
     "~/Library/Application Support/AgentFuse",

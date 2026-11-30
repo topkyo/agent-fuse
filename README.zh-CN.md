@@ -28,8 +28,11 @@ cargo install --git https://github.com/topkyo/agent-fuse.git
 # 或在本地工作区直接离线编译（零外部 Rust 依赖库，100% 离线构建）：
 cargo install --path .
 
-# 方式 B（AgentFuse Pro 原生桌面端 + 内嵌 afuse CLI：Apple 公证切换前免弹窗一键安装）：
-brew install --cask --no-quarantine topkyo/tap/agent-fuse
+# 方式 B（AgentFuse Pro 原生桌面端 + 内嵌 afuse CLI，需 Homebrew 7+；最后一行在 Apple 公证前解除隔离）：
+brew tap topkyo/tap
+brew trust topkyo/tap
+brew install --cask agent-fuse
+xattr -dr com.apple.quarantine /Applications/AgentFuse.app
 
 # 若从 GitHub Releases 手动下载 .dmg 拖入 /Applications，首次启动前执行一次清理隔离属性：
 xattr -cr /Applications/AgentFuse.app
@@ -101,7 +104,7 @@ afuse upgrade --check         # 仅在手动执行时查询 GitHub Releases 新�
 ## 安全架构、双轨签名与免责声明
 
 - **纯本地架构与零遥测铁律**：所有快照仅存于同卷外部隔离保险库（`~/.agent-fuse/vault.noindex/<name>-<hash>`，权限 `0700`，排除 Spotlight 索引，内置自吞噬防御以及 `/`、`$HOME`、系统路径与桌面/文稿/下载顶级容器和符号链接拦截；允许守护其内部的具体子目录或单文件）。启动与后台运行期间发起 `0` 次网络请求；`afuse upgrade` 仅在用户手动触发时连接 GitHub Releases，并强制校验压缩包 SHA-256 摘要后执行原子替换。详见 [`SECURITY.md`](./SECURITY.md)。
-- **macOS Gatekeeper 安装说明**：在切换至 Apple Developer ID 公证证书前，推荐使用 `brew install --cask --no-quarantine topkyo/tap/agent-fuse` 免拦截一键安装；若手动下载 `.dmg` 拖入 `/Applications`，首次运行前请执行一次 `xattr -cr /Applications/AgentFuse.app`。
+- **macOS Gatekeeper 安装说明**：在切换至 Apple Developer ID 公证证书前，推荐使用 `brew tap topkyo/tap && brew trust topkyo/tap && brew install --cask agent-fuse && xattr -dr com.apple.quarantine /Applications/AgentFuse.app` 一行安装（Homebrew 7 已移除 `--no-quarantine`，并要求先信任第三方 tap）；若手动下载 `.dmg` 拖入 `/Applications`，首次运行前请执行一次 `xattr -cr /Applications/AgentFuse.app`。
 - **免责声明**：`agent-fuse` 是本地 APFS 工作区辅助恢复工具，按“原样（AS IS）”提供，不附带任何明示或暗示担保。核心代码资产请务必保持异地 Git 远端备份。
 
 ## 参与贡献与开源协议
@@ -121,7 +124,7 @@ afuse upgrade --check         # 仅在手动执行时查询 GitHub Releases 新�
 3. **为什么 `afuse restore` 恢复后当前终端不需要重新 `cd .. && cd -`？**
    `afuse restore` 先在工作区同卷旁路克隆目标条目，再调用 Darwin 内核 `renamex_np(..., RENAME_SWAP)` 原子交换顶层目录项，始终保留工作区根目录本身的 Inode 不变，因此终端会话与语言服务器（LSP）不会悬空失效。
 4. **手动拖拽 `.dmg` 安装为什么会提示“无法验证开发者”？**
-   早期版本在启用 Apple Developer ID 公证前采用本地 Ad-hoc 签名。使用 `brew install --cask --no-quarantine topkyo/tap/agent-fuse` 可直接免弹窗安装，或在拖入 `/Applications` 后执行一次 `xattr -cr /Applications/AgentFuse.app`。
+   早期版本在启用 Apple Developer ID 公证前采用本地 Ad-hoc 签名。使用 `brew tap topkyo/tap && brew trust topkyo/tap && brew install --cask agent-fuse && xattr -dr com.apple.quarantine /Applications/AgentFuse.app` 一行安装，或在拖入 `/Applications` 后执行一次 `xattr -cr /Applications/AgentFuse.app`。
 5. **`afuse` 会在后台偷偷联网检查更新吗？自动快照会把硬盘塞满吗？**
    均不会。启动与守护全程 `0` 网络请求，仅在用户手动运行 `afuse upgrade` 或点击菜单“检查更新”时按需查询。自动快照默认受 `AFUSE_MAX_AUTO_SNAPS=50` 滚动上限管控，`auto:pre-restore` 恢复前备份按最近 `10` 份滚动保留，手动快照永久保留。
 6. **社区免费版与 AgentFuse Pro 终身买断版（国内专享约 `¥98` / `$13.50 USD`，国际 `$19` USD · Creem.io）有何区别？**

@@ -30,8 +30,11 @@ Autonomous CLI coding agents run `rm -rf`, `mv`, or mass file overwrites on dirt
 # MIT CLI from source (macOS 12+ APFS, 0 external crates):
 cargo install --git https://github.com/topkyo/agent-fuse.git
 
-# Native AppKit Pro app + embedded afuse CLI (Gatekeeper-clean Homebrew command):
-brew install --cask --no-quarantine topkyo/tap/agent-fuse
+# Native AppKit Pro app + embedded afuse CLI (Homebrew 7+; last line clears quarantine before notarization):
+brew tap topkyo/tap
+brew trust topkyo/tap
+brew install --cask agent-fuse
+xattr -dr com.apple.quarantine /Applications/AgentFuse.app
 
 # Core CLI workflow:
 afuse snap -m "before-agent"

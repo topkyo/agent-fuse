@@ -28,8 +28,11 @@ cargo install --git https://github.com/topkyo/agent-fuse.git
 # Or from local checkout (zero external Rust crates, 100% offline):
 cargo install --path .
 
-# Option B (AgentFuse Pro App + embedded afuse CLI: single Gatekeeper-clean command prior to Apple notarization):
-brew install --cask --no-quarantine topkyo/tap/agent-fuse
+# Option B (AgentFuse Pro App + embedded afuse CLI, Homebrew 7+; the last line clears quarantine until Apple notarization lands):
+brew tap topkyo/tap
+brew trust topkyo/tap
+brew install --cask agent-fuse
+xattr -dr com.apple.quarantine /Applications/AgentFuse.app
 
 # If installing manually from the GitHub Release .dmg into /Applications, strip macOS quarantine once:
 xattr -cr /Applications/AgentFuse.app
@@ -101,7 +104,7 @@ Prefer a zero-friction native macOS desktop shield (pure AppKit + QuartzCore + C
 ## Security, Dual-Track Signing & Disclaimer
 
 - **Local-Only Architecture & Zero Telemetry**: Snapshots live exclusively in an external same-volume APFS vault (`~/.agent-fuse/vault.noindex/<name>-<hash>`, `chmod 0700`, Spotlight `.noindex`, protected against workspace self-ingestion, `/`, `$HOME`, top-level `~/Desktop|~/Documents|~/Downloads` containers, and symlinks; sub-folders and single files inside Desktop/Documents/Downloads are supported). Startup and background execution make `0` network calls; `afuse upgrade` connects to GitHub Releases strictly on manual request and verifies archive SHA-256 digests before atomic binary replacement. See [`SECURITY.md`](./SECURITY.md).
-- **macOS Gatekeeper & Release Pipeline**: Prior to Apple Developer ID notarization cutover, `brew install --cask --no-quarantine topkyo/tap/agent-fuse` is the single Gatekeeper-clean install command without quarantine prompts. If you manually download and drag the GitHub Release `.dmg` into `/Applications`, run `xattr -cr /Applications/AgentFuse.app` once before first launch.
+- **macOS Gatekeeper & Release Pipeline**: Prior to Apple Developer ID notarization cutover, install with `brew tap topkyo/tap && brew trust topkyo/tap && brew install --cask agent-fuse && xattr -dr com.apple.quarantine /Applications/AgentFuse.app` (Homebrew 7 removed `--no-quarantine` and requires trusting third-party taps). If you manually download and drag the GitHub Release `.dmg` into `/Applications`, run `xattr -cr /Applications/AgentFuse.app` once before first launch.
 - **Disclaimer**: `agent-fuse` is a local APFS workspace recovery assist tool provided "AS IS" without warranty. Always maintain off-device Git remotes for critical codebases.
 
 ## Contributing & License
@@ -121,7 +124,7 @@ Prefer a zero-friction native macOS desktop shield (pure AppKit + QuartzCore + C
 3. **Why does `restore` preserve my terminal `cwd` without `cd .. && cd -`?**
    `afuse restore` stages cloned entries beside the workspace and swaps top-level entries using Darwin's `renamex_np(..., RENAME_SWAP)`, keeping the workspace root directory inode intact for active shells and LSP servers.
 4. **Why do manual `.dmg` drags trigger a macOS Gatekeeper warning?**
-   Early v0.6.x releases prior to Apple Developer ID notarization use ad-hoc signatures. Install with `brew install --cask --no-quarantine topkyo/tap/agent-fuse`, or run `xattr -cr /Applications/AgentFuse.app` once after manual copy.
+   Early v0.6.x releases prior to Apple Developer ID notarization use ad-hoc signatures. Install with `brew tap topkyo/tap && brew trust topkyo/tap && brew install --cask agent-fuse && xattr -dr com.apple.quarantine /Applications/AgentFuse.app`, or run `xattr -cr /Applications/AgentFuse.app` once after manual copy.
 5. **Does `afuse` phone home for update checks or fill up my disk with automatic snapshots?**
    Neither. Startup and background watching perform `0` network requests (`afuse upgrade --check` runs strictly on manual demand). Automatic `auto:*` snapshots self-prune beyond `AFUSE_MAX_AUTO_SNAPS` (default `50`), `auto:pre-restore` backups roll at `10`, and manual snapshots stay preserved until explicitly pruned.
 6. **What is the difference between the Free Edition and `$19` AgentFuse Pro?**
