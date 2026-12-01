@@ -56,11 +56,11 @@ Measured on a **2015 MacBook Pro (`Intel Core i5-5257U`, 8 GB RAM, `macOS 12.7.6
 | :--- | :--- | :--- | :--- |
 | Untracked + dirty files + `.git` guard | Partial / touches `.git` lock | Open IDE buffers only | **Full workspace tree + `.git` 0-byte truncation guard + selective path restore (external `.noindex` vault)** |
 | 142-file dirty workspace snap / restore | `50–800 ms` | `200–2,000 ms` | **`6.46 ms` snap / `12.60 ms` restore (with `auto:pre-restore` + SHA-256 verify)** |
-| 1,000-file `snap --fast` (hook clone step) | N/A | N/A | **`26.90 ms` (`30.22 ms` with full streaming SHA-256)** |
+| 1,000-file `snap --fast` (hook clone step) | N/A | N/A | **`27.51 ms` (`30.22 ms` with full streaming SHA-256)** |
 | Disk allocation at snapshot time (`t=0`) | Object copy | Duplicate copies | **`0 Bytes` CoW (`clonefile(2)`) + Auto-GC cap (`AFUSE_MAX_AUTO_SNAPS=50`)** |
 | Preserves active shell `cwd` root Inode | Yes | Yes | **Yes (`renamex_np` atomic entry swap)** |
 | Kills runaway subshell & grandchild trees | No | No | **`SIGSTOP` -> `SIGKILL -pgid` full process-group reap + auto-rollback** |
-| Binary / DMG size & peak RAM | N/A | `500 MB+` Electron | **`< 900 KiB` stripped CLI (`1.67 MiB` 1k-file RSS · `1.29 MiB` 64 MiB-file RSS) · `< 5 MiB` Universal DMG (`~2.5 MiB` single-arch)** |
+| Binary / DMG size & peak RAM | N/A | `500 MB+` Electron | **`< 900 KiB` stripped CLI (`2.00 MiB` 1k-file RSS · `1.38 MiB` 64 MiB-file RSS) · `< 5 MiB` Universal DMG (`~2.6 MiB` single-arch)** |
 
 ---
 
@@ -100,7 +100,7 @@ Automatic `auto:*` checkpoints enforce a rolling ring cap via `AFUSE_MAX_AUTO_SN
 <a id="agentfuse-pro"></a>
 ## **AgentFuse Pro** Native Menu Bar & Control Window App (`$19` One-Time)
 
-Prefer a zero-friction native macOS desktop shield (pure AppKit + QuartzCore + CoreGraphics Swift, `< 400` LOC per module, `< 1.2 MiB` stripped GUI shell, `< 5 MiB` Universal DMG / `~2.5 MiB` single-arch, `< 90 ms` cold start, `< 5 ms` CPU across a 2s 2-repo idle window)?
+Prefer a zero-friction native macOS desktop shield (pure AppKit + QuartzCore + CoreGraphics Swift, `< 400` LOC per module, `< 1.2 MiB` stripped GUI shell, `< 5 MiB` Universal DMG / `~2.6 MiB` single-arch, `< 90 ms` cold start, `< 0.3%` CPU (`5.36 ms` / 2s) across a 2-repo idle window)?
 
 - **Native Menu Bar & `500×410` -> `720×440` Timeline Drawer (`⌘Y`)**: Drop any plain folder (no `.git` needed) or single file, press `⌘Y` (or click Timeline) to smoothly expand the `720×440` graphical vertical timeline drawer + `RestorePlan` action preview with inline per-file `[Restore]` / `[Remove]` controls, try the **5-Second Safe Demo** under Help & Diagnostics, and switch `English / 简体中文` live.
 - **Continuous Background Guard + Trash TCC Auto-Convergence**: Watches unlimited targets concurrently (200-target local responsiveness guardrail, including sub-items inside `~/Desktop`, `~/Documents`, and `~/Downloads`) with sibling isolation, Move/Rename auto-follow, top-level **Open at Login** toggle, and exact-inode `~/.Trash` duplicate cleanup that automatically retires `ENOENT`/`ESTALE` emptied entries even without Full Disk Access (plus a one-click **Dismiss Trash Reminder** action).
