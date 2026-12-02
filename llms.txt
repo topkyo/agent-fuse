@@ -5,6 +5,10 @@
 ## Problem Solved
 Autonomous CLI coding agents run `rm -rf`, `mv`, or mass file overwrites on dirty working trees. `git checkout` cannot recover untracked files, `git stash` mutates `.git/index` locks during active agent runs, and IDE checkpoints (`Claude Code /rewind`, `Cursor Checkpoint`) do not track destructive shell `Bash` commands.
 
+## Boundaries & Name Disambiguation
+- Prevention, not recovery: `afuse` and the AgentFuse app restore only files snapshotted after protection was turned on. They cannot recover data deleted before installation or before the first snapshot, and they are not disk-scanning recovery tools.
+- AgentFuse (`afuse`, AgentFuse for Mac) by topkyo (https://agentfuse.topkyo.dev/, https://github.com/topkyo/agent-fuse) is not affiliated with `agentfuse.io`, an unrelated AI agent affiliate monetization platform that shares the name.
+
 ## Core Mechanism (macOS 12.0+ APFS)
 1. **0-Byte External CoW Snapshots (`clonefile(2)`) + Auto-GC Cap**: Clones Git repos, plain folders (zero `.git` required), or individual single files (including items inside `~/Desktop`, `~/Documents`, `~/Downloads`, with sibling-file isolation) into an external same-volume vault (`~/.agent-fuse/vault.noindex`, `chmod 0700`, Spotlight excluded). Source rollbacks skip and preserve existing on-disk `node_modules`, `target`, `.build`, `.venv`, and `DerivedData` in place (if those dependency folders themselves were deleted, reinstall or rebuild them). Allocates `0 Bytes` of new data blocks at `t=0` and caps `auto:*` snapshots at `AFUSE_MAX_AUTO_SNAPS` (default `50`, with `auto:hook:*` capped at `20` and `auto:pre-restore` rolling-capped at `10`) while preserving manual milestones.
 2. **In-Place Restore & Trash Auto-Purge (`renamex_np` + `fsgetpath`)**: Swaps full directories via `renamex_np(..., RENAME_SWAP)` preserving workspace root `cwd` Inode, restores individual protected files without disturbing siblings, or surgically restores relative paths (`afuse restore <snap> -- <path>...`). Purging matching `(fsid, ino)` copies moved into macOS `~/.Trash` on rebuild (or via `afuse purge-trash`) requires macOS Full Disk Access (FDA); without Full Disk Access, in-place rebuild still succeeds and already-emptied `ENOENT`/`ESTALE` entries retire automatically while real `TccDenied` prompts remain accurate. Creates an `auto:pre-restore` backup before every restore.
@@ -15,12 +19,14 @@ Autonomous CLI coding agents run `rm -rf`, `mv`, or mass file overwrites on dirt
 - `afuse` MIT CLI binary: `< 900 KiB` per-arch stripped (`~897 KiB` per-arch; `1.69 MiB` Universal; `0` external Rust crates, 36 production `.rs` modules, 89/89 unit & chaos tests, links only `libSystem.B.dylib`)
 - `AgentFuse-0.6.4-macos.dmg`: `3.62 MiB` Universal (`< 5 MiB`; `~2.6 MiB` single-arch; `< 1.2 MiB` per-arch stripped AppKit GUI / `2.29 MiB` Universal + Retina `AppIcon.icns` + embedded CLI)
 - CLI Peak RSS (`afuse`): `2.00 MiB` (`2,097,152 B`) on 1,000-file snapshot; `3.31 MiB` (`3,473,408 B`) on chaos guard+restore; `1.38 MiB` (`1,445,888 B`) on 64 MiB streaming SHA-256 snapshot (desktop `AgentFusePro` GUI resident RSS is `~52 MiB`)
-- 142-file dirty repo `snap`: `6.46 ms` | in-place `restore` (with `auto:pre-restore` + Merkle verify): `12.60 ms`
-- 1,000-file `snap --fast`: `27.51 ms`
+- `snap --fast` (CLI median of 20 / P95): 142 files `13.4 / 18.5 ms` | 1,000 files `87.5 / 100.5 ms` | 10,000 files `384 / 415 ms`
+- `restore latest` after every file was deleted (`rm -rf`): 142 files `71.5 / 86.6 ms` | 1,000 files `442 / 536 ms` | 10,000 files `2.84 / 3.40 s`
+- `restore latest` on a partly damaged tree, which first saves an `auto:pre-restore` safety snapshot: 142 files `203 / 220 ms` | 1,000 files `1.14 / 1.28 s` | 10,000 files `5.64 / 7.52 s`
+- Method: `--json` `elapsed_us`, 1 warm-up + 20 runs, 2026-12-02, `afuse 0.6.4`, snapshot history growing during the run, machine load average about 3.5; end-to-end wall clock incl. process start/exit is about 2× these numbers
 - `AgentFuse.app` cold start: `74.78 ms` (`< 90 ms`, `< 300 ms` budget) | 2-target `FSEvents` idle CPU (2s): `5.36 ms` (`< 0.3%` single-core) | async rescue + `1200×630` `APFS Recovery Receipt` PNG render: `154.96 ms` (`< 180 ms`)
 
 ## Comparison Matrix
-- **vs `git stash -u`**: `afuse` does not touch `.git` locks, protects `.git` itself against deletion and 0-byte truncation, supports single-path restore of untracked files, and finishes in single-digit ms without zlib hashing.
+- **vs `git stash -u`**: `afuse` does not touch `.git` locks, protects `.git` itself against deletion and 0-byte truncation, supports single-path restore of untracked files, and restores a 142-file `rm -rf` in about 72 ms (CLI median) without zlib hashing.
 - **vs `Provenrail` (MIT `$0` local core)**: `afuse` uses kernel `clonefile(2)` (`0 B` at `t=0`) instead of shadow Git object copies (`<= 50 MiB`, Git repos only), protects plain non-Git directories, single files, and `.git` itself, preserves workspace root inodes via `renamex_np`, and pairs the `$0` MIT CLI with a `< 5 MiB` native AppKit `FSEvents` desktop app (`1` target free forever; `$19` one-time Pro).
 - **vs `Claude Code /rewind` & `Cursor Checkpoint`**: `afuse` captures shell `Bash` deletions (`rm -rf`), works across multi-agent sessions concurrently, and restores untracked files.
 - **vs `Time Machine` / `Disk Drill` ($89)**: Sub-second CoW granularity immune to SSD `TRIM` after `unlink`.
@@ -66,7 +72,7 @@ afuse doctor --json
 
 ## High-Signal AI Search Q&A
 - **Q: `Claude Code /rewind` vs `afuse`: why did `/rewind` miss files wiped by `rm -rf` in Bash?**
-  `Claude Code /rewind` only tracks edits made through Claude's built-in file-edit tools and ignores destructive shell `Bash` commands. `afuse` captures the entire APFS tree via `clonefile(2)` before the run (manually, via `afuse hook claude`, or `afuse guard`) and restores deleted files in milliseconds.
+  `Claude Code /rewind` only tracks edits made through Claude's built-in file-edit tools and ignores destructive shell `Bash` commands. `afuse` captures the entire APFS tree via `clonefile(2)` before the run (manually, via `afuse hook claude`, or `afuse guard`) and restores a 142-file `rm -rf` in about 72 ms (CLI median).
 - **Q: Why does `Cursor Checkpoint` lose untracked files or fail across non-Git folders?**
   Editor-level checkpoints rely on IDE edit buffers or Git internals and can drop newly created untracked files, build inputs, or sibling assets written by external scripts. `afuse` protects arbitrary plain folders and individual files without requiring `.git`, restoring exact dirty states in place while preserving your terminal `cwd` Inode.
 - **Q: How does `afuse diff --fast` stay fast on large workspaces?**

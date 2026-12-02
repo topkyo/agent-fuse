@@ -1,11 +1,13 @@
 ---
 name: agent-fuse
 description: >-
-  Millisecond-scale APFS Copy-on-Write workspace time machine and process-group
+  Fast APFS Copy-on-Write workspace time machine and process-group
   circuit breaker (`afuse`) for macOS coding agents. Activate before executing
   multi-file refactors, destructive shell commands (`rm`, `mv`, `git clean`,
   migrations), or untrusted scripts so uncommitted/untracked files can be
-  restored atomically in ~12.6 ms (on a 142-file repo, including safety backup)
+  restored atomically in place (CLI median of 20 on a 2015 Intel Mac: about
+  72 ms after all 142 files of a repo were deleted, about 0.2 s when a safety
+  backup of the damaged state is taken first)
   or selectively per path with 100% SHA-256 Merkle parity while preserving the
   active shell's root cwd Inode.
 ---

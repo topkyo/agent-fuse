@@ -8,13 +8,13 @@
 
 ![agent-fuse 5秒冲突与原位恢复流程](./assets/conflict-demo.svg)
 
-> 自主编程 Agent（`Claude Code`、`Cursor`、`Codex`、`Aider`）会频繁改写未提交文件，并在子 Shell 中执行 `rm -rf`。`git checkout` 无法找回未追踪文件。**`afuse` 调用 macOS APFS 内核 `clonefile(2)` 对脏工作区拍摄快照（`t=0` 时刻新增数据块为 `0 Bytes`），实时冻结并完整收割失控进程组及后台孙进程，在保留当前终端根目录 `cwd` Inode 不变的前提下，于数毫秒内原位还原整仓或指定单文件。**
+> 自主编程 Agent（`Claude Code`、`Cursor`、`Codex`、`Aider`）会频繁改写未提交文件，并在子 Shell 中执行 `rm -rf`。`git checkout` 无法找回未追踪文件。**`afuse` 调用 macOS APFS 内核 `clonefile(2)` 对脏工作区拍摄快照（`t=0` 时刻新增数据块为 `0 Bytes`），实时冻结并完整收割失控进程组及后台孙进程，在保留当前终端根目录 `cwd` Inode 不变的前提下，原位还原整仓或指定单文件（142 个文件删光后约 72 ms，命令行中位数）。**
 
 ```text
 $ afuse guard --max-delete 5 --auto-rollback -- sh -c 'rm -rf src/*'
 ⚡️ FUSE TRIPPED (deleted_entries >= max_delete=5)
    ├─ Process group frozen & reaped (SIGSTOP -> SIGKILL -pgid)
-   ├─ Dirty workspace restored in 12.60 ms (142 files · 0 B CoW at t=0)
+   ├─ Dirty workspace restored in 71.50 ms (142 files · 0 B CoW at t=0)
    └─ Root Inode PRESERVED | Merkle SHA-256 Recovery Receipt VERIFIED
 ```
 
@@ -55,12 +55,17 @@ xattr -cr /Applications/AgentFuse.app
 | 对比维度 | `git stash -u` | Electron / IDE 内置检查点 | **`agent-fuse` (`afuse` v0.6.4)** |
 | :--- | :--- | :--- | :--- |
 | 未追踪文件 + 脏工作区 + `.git` 索引 | 局部覆盖且争抢 `.git` 锁 | 仅限编辑器已打开文件且漏检 Bash 删除 | **全工作区 + `.git` 0 字节截断防护 + 单文件精准恢复（外部 `.noindex` 隔离保险库）** |
-| 142 文件脏仓库快照 / 恢复耗时 | `50–800 ms` | `200–2,000 ms` | **`6.46 ms` 快照 / `12.60 ms` 原位恢复（含安全前备与 SHA-256 校验）** |
-| 1,000 文件 `snap --fast`（钩子模式） | 不支持 | 不支持 | **`27.51 ms`（含完整流式 SHA-256 树哈希为 `30.22 ms`）** |
+| 142 文件：快照 / 删光后恢复 / 含安全备份的恢复 | `50–800 ms` | `200–2,000 ms` | **`13.4 ms` / `71.5 ms` / `203 ms`（P95 `18.5` / `86.6` / `220 ms`）** |
+| 1,000 个文件，同上三项 | 不支持 | 不支持 | **`87.5 ms` / `442 ms` / `1.14 s`** |
+| 10,000 个文件，同上三项 | 不支持 | 不支持 | **`384 ms` / `2.84 s` / `5.64 s`** |
 | 快照瞬间磁盘增量（`t=0`） | 压缩拷贝对象 | 重复文件副本 | **`0 Bytes` 写时复制（`clonefile(2)`）+ 自动配额回收（默认上限 `50`）** |
 | 保持活跃终端 `cwd` 根目录 Inode | 是 | 是 | **是（`renamex_np` 原子目录项交换，无需重进目录）** |
 | 物理阻断失控子进程与后台孙进程 | 否 | 否 | **`SIGSTOP` -> `SIGKILL -pgid` 完整进程组收割并自动回滚** |
 | 二进制 / 安装包体积与峰值内存 | 不适用 | `500 MB+` Electron | **`< 900 KiB` 裁剪后 CLI（千文件峰值 RSS `2.00 MiB` · 64 MiB 流式哈希 `1.38 MiB`）· `< 5 MiB` 双架构 DMG（单架构 `~2.6 MiB`）** |
+
+命令行计时（`--json` 输出的 `elapsed_us`），预热 1 次后测 20 次取中位数；2026-12-02 用 `afuse 0.6.4` 在上述机器实测，测试时机器上还有其他任务在跑（平均负载约 3.5），快照历史随测试逐轮累积。「删光后恢复」指目录里的文件全部被删后的恢复；「含安全备份」指目录被部分破坏（删 5%、覆盖 1 个文件）后的恢复，此时会先把当前状态存成 `auto:pre-restore` 快照再恢复。含进程启动与退出的端到端耗时约为上述数字的 2 倍。
+
+**预防型事前保护层**：`afuse` 只能恢复开启保护后已建立快照的文件，无法救援首次快照前已被删除或清空的数据，不是事后磁盘扫描恢复软件。与同名的 AI 智能体联盟分佣平台 `agentfuse.io` 没有任何关联。
 
 ---
 
@@ -126,7 +131,7 @@ afuse upgrade --check         # 仅在手动执行时查询 GitHub Releases 新�
 ## 常见问题解答
 
 1. **Claude Code 的 `/rewind` 或 `git checkout` 无法找回被 `rm -rf` 删掉的文件，`afuse` 能救回吗？**
-   只要误删前拍摄过快照（手动执行、挂载 `afuse hook claude` 或开启桌面端 `FSEvents` 守护），即可完整救回，且支持无 `.git` 的普通文件夹与单个关键文件。Claude Code `/rewind` 不追踪 Shell `Bash` 命令造成的文件删除；`afuse` 通过 APFS `clonefile(2)` 克隆目标，可在 `~12.6 ms` 内还原 142 个文件、自动按 `(fsid, ino)` 清除 `~/.Trash` 废纸篓同名副本，或通过 `afuse restore latest -- <路径>` 精准恢复指定文件。
+   只要误删前拍摄过快照（手动执行、挂载 `afuse hook claude` 或开启桌面端 `FSEvents` 守护），即可完整救回，且支持无 `.git` 的普通文件夹与单个关键文件。Claude Code `/rewind` 不追踪 Shell `Bash` 命令造成的文件删除；`afuse` 通过 APFS `clonefile(2)` 克隆目标，142 个文件删光后约 `72 ms`（命令行中位数）即可还原、自动按 `(fsid, ino)` 清除 `~/.Trash` 废纸篓同名副本，或通过 `afuse restore latest -- <路径>` 精准恢复指定文件。
 2. **`afuse` 与 `Provenrail` 或 `git stash -u` 有何本质区别？**
    `git stash -u` 依赖 Git 仓库且争抢 `.git/index` 锁；`Provenrail`（本地核心 MIT `$0` 免费，可选 `$9/月` 手机远程审批）仅限在 Git 仓库内将 `<= 50 MiB` 未忽略文件拷贝至外部影子 Git 对象库。`afuse` 直接调用内核 `clonefile(2)`（`t=0` 增量 `0 Bytes`）对 Git 仓库、普通无 `.git` 目录、`.git` 自身或单文件实现零 Git 开销守护，经 `renamex_np` 保持根目录 Inode 不断终端，配备独立进程组熔断器（`SIGSTOP` -> `SIGKILL -pgid`，覆盖后台孙进程），提供 `$0` MIT CLI 与 `< 5 MiB` 原生桌面端（`1` 目标永久免费；Pro 买断国内专享约 `¥98` / `$13.50 USD`，国际 `$19` USD，Creem.io 结算含企业报销发票）。
 3. **为什么 `afuse restore` 恢复后当前终端不需要重新 `cd .. && cd -`？**

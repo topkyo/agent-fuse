@@ -14,7 +14,7 @@
 $ afuse guard --max-delete 5 --auto-rollback -- sh -c 'rm -rf src/*'
 ⚡️ FUSE TRIPPED (deleted_entries >= max_delete=5)
    ├─ Process group frozen & reaped (SIGSTOP -> SIGKILL -pgid)
-   ├─ Dirty workspace restored in 12.60 ms (142 files · 0 B CoW at t=0)
+   ├─ Dirty workspace restored in 71.50 ms (142 files · 0 B CoW at t=0)
    └─ Root Inode PRESERVED | Merkle SHA-256 Recovery Receipt VERIFIED
 ```
 
@@ -55,12 +55,17 @@ Measured on a **2015 MacBook Pro (`Intel Core i5-5257U`, 8 GB RAM, `macOS 12.7.6
 | Dimension | `git stash -u` | Electron / IDE Checkpoints | **`agent-fuse` (`afuse` v0.6.4)** |
 | :--- | :--- | :--- | :--- |
 | Untracked + dirty files + `.git` guard | Partial / touches `.git` lock | Open IDE buffers only | **Full workspace tree + `.git` 0-byte truncation guard + selective path restore (external `.noindex` vault)** |
-| 142-file dirty workspace snap / restore | `50–800 ms` | `200–2,000 ms` | **`6.46 ms` snap / `12.60 ms` restore (with `auto:pre-restore` + SHA-256 verify)** |
-| 1,000-file `snap --fast` (hook clone step) | N/A | N/A | **`27.51 ms` (`30.22 ms` with full streaming SHA-256)** |
+| 142-file snap / restore after `rm -rf` / restore with safety backup | `50–800 ms` | `200–2,000 ms` | **`13.4 ms` / `71.5 ms` / `203 ms` (P95 `18.5` / `86.6` / `220 ms`)** |
+| 1,000 files, same three steps | N/A | N/A | **`87.5 ms` / `442 ms` / `1.14 s`** |
+| 10,000 files, same three steps | N/A | N/A | **`384 ms` / `2.84 s` / `5.64 s`** |
 | Disk allocation at snapshot time (`t=0`) | Object copy | Duplicate copies | **`0 Bytes` CoW (`clonefile(2)`) + Auto-GC cap (`AFUSE_MAX_AUTO_SNAPS=50`)** |
 | Preserves active shell `cwd` root Inode | Yes | Yes | **Yes (`renamex_np` atomic entry swap)** |
 | Kills runaway subshell & grandchild trees | No | No | **`SIGSTOP` -> `SIGKILL -pgid` full process-group reap + auto-rollback** |
 | Binary / DMG size & peak RAM | N/A | `500 MB+` Electron | **`< 900 KiB` stripped CLI (`2.00 MiB` 1k-file RSS · `1.38 MiB` 64 MiB-file RSS) · `< 5 MiB` Universal DMG (`~2.6 MiB` single-arch)** |
+
+CLI timer (`--json` `elapsed_us`), median of 20 runs after 1 warm-up, measured 2026-12-02 with `afuse 0.6.4` on the machine above while other work was running (load average about 3.5). Snapshot history grows during the run. "Restore after `rm -rf`" restores a tree whose files were all deleted; "with safety backup" restores a partly damaged tree (5% deleted, 1 file overwritten), which first saves the current state as an `auto:pre-restore` snapshot. End-to-end wall clock, including process start and exit, is about 2× these numbers.
+
+**Prevention, not recovery.** `afuse` restores only what it snapshotted after protection started. It cannot recover files deleted before the first snapshot and is not a disk-scanning recovery tool. Not affiliated with `agentfuse.io`, an unrelated AI agent affiliate monetization platform that shares the name.
 
 ---
 
@@ -126,7 +131,7 @@ Prefer a zero-friction native macOS desktop shield (pure AppKit + QuartzCore + C
 ## Frequently Asked Questions
 
 1. **Claude Code `/rewind` or `git checkout` did not recover files deleted by `rm -rf`. Can `afuse` restore them?**
-   Yes, provided a snapshot was taken beforehand (manually, via `afuse hook claude`, or via the desktop `FSEvents` watcher). It works on plain folders with zero `.git` as well as single protected files. Unlike Claude Code `/rewind`, which ignores shell `Bash` mutations, `afuse` clones targets via APFS `clonefile(2)` (`0 Bytes` at `t=0`), restores 142 files in `~12.6 ms`, purges identical `(fsid, ino)` copies left in `~/.Trash` upon rebuild, or restores individual paths via `afuse restore latest -- <path>`.
+   Yes, provided a snapshot was taken beforehand (manually, via `afuse hook claude`, or via the desktop `FSEvents` watcher). It works on plain folders with zero `.git` as well as single protected files. Unlike Claude Code `/rewind`, which ignores shell `Bash` mutations, `afuse` clones targets via APFS `clonefile(2)` (`0 Bytes` at `t=0`), restores a 142-file `rm -rf` in about `72 ms` (CLI median), purges identical `(fsid, ino)` copies left in `~/.Trash` upon rebuild, or restores individual paths via `afuse restore latest -- <path>`.
 2. **How does `afuse` compare to `Provenrail` or `git stash -u`?**
    `git stash -u` locks `.git/index` and requires a Git repo. `Provenrail` (MIT `$0` local core; optional `$9/mo` phone remote) copies unignored files (`<= 50 MiB`) into a separate shadow Git store inside Git repositories only. `afuse` uses kernel APFS `clonefile(2)` (`0 Bytes` at `t=0`) on any Git repo, plain non-Git directory, `.git` history itself, or single file with zero Git object hashing, preserves the workspace root inode via `renamex_np`, runs an out-of-band `-pgid` circuit breaker (`SIGSTOP` -> `SIGKILL` including background grandchildren), and pairs the `$0` MIT CLI with a `< 5 MiB` native AppKit `FSEvents` desktop app (`1` target free forever; `$19` one-time Pro).
 3. **Why does `restore` preserve my terminal `cwd` without `cd .. && cd -`?**
