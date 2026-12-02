@@ -4,13 +4,16 @@ use crate::fs_guard::{clonefile_readable, TempPermGuard};
 pub(crate) use crate::meta::{read_verified_snap_meta, write_meta};
 pub use crate::meta::{json_escape, sanitize_terminal_text, SnapshotMeta, SnapshotOrigin};
 use crate::sha256::{sha256_hex, Sha256};
-use crate::vault::{is_ignored_name, TargetKind};
+use crate::vault::{is_always_ignored_name, is_ignored_entry, TargetKind};
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::Read;
+use std::os::macos::fs::MetadataExt as MacosMetadataExt;
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
+
+const UF_IMMUTABLE: u32 = 0x0000_0002;
 
 fn fast_entry_sig(path: &Path, meta: &fs::Metadata) -> Result<Option<String>, AfuseError> {
     let ft = meta.file_type();
@@ -58,11 +61,12 @@ pub(crate) fn compute_fast_entries(target: &Path, kind: TargetKind) -> Result<(B
         for item in rd {
             let item = item.map_err(|e| AfuseError::new(1, e.to_string()))?;
             let name = item.file_name().to_string_lossy().into_owned();
-            if is_ignored_name(&name) { continue; }
+            if is_always_ignored_name(&name) { continue; }
             let p = item.path();
             let rel = p.strip_prefix(base).unwrap_or(&p).to_string_lossy().into_owned();
             let meta = fs::symlink_metadata(&p).map_err(|e| AfuseError::new(e.raw_os_error().unwrap_or(1), format!("symlink_metadata failed on {}: {}", p.display(), e)))?;
             let ft = meta.file_type();
+            if is_ignored_entry(cur, &name, !ft.is_symlink() && ft.is_dir()) { continue; }
             if !ft.is_file() && !ft.is_dir() && !ft.is_symlink() { continue; }
             if let Some(sig) = fast_entry_sig(&p, &meta)? { map.insert(rel, sig); }
             let child_in_git = in_git || name == ".git";
@@ -110,11 +114,10 @@ pub fn count_project_files(target: &Path, kind: TargetKind) -> u64 {
         let Ok(rd) = fs::read_dir(cur) else { return };
         for item in rd.flatten() {
             let name = item.file_name().to_string_lossy().into_owned();
-            if name == ".git" || is_ignored_name(&name) {
-                continue;
-            }
+            if name == ".git" || is_always_ignored_name(&name) { continue; }
             let Ok(meta) = fs::symlink_metadata(item.path()) else { continue };
             let ft = meta.file_type();
+            if is_ignored_entry(cur, &name, !ft.is_symlink() && ft.is_dir()) { continue; }
             if ft.is_dir() {
                 walk_proj(&item.path(), depth + 1, count);
             } else if ft.is_file() || ft.is_symlink() {
@@ -237,14 +240,12 @@ pub fn compute_tree_manifest(
         for item in rd {
             let item = item.map_err(|e| AfuseError::new(1, e.to_string()))?;
             let name = item.file_name().to_string_lossy().into_owned();
-            if is_ignored_name(&name) {
-                continue;
-            }
+            if is_always_ignored_name(&name) { continue; }
             children.push((name, item.path()));
         }
         children.sort_by(|a, b| a.0.cmp(&b.0));
 
-        for (_name, path) in children {
+        for (name, path) in children {
             let rel = path
                 .strip_prefix(base)
                 .unwrap_or(&path)
@@ -257,6 +258,7 @@ pub fn compute_tree_manifest(
                 )
             })?;
             let ft = meta.file_type();
+            if is_ignored_entry(cur, &name, !ft.is_symlink() && ft.is_dir()) { continue; }
             let mode = meta.permissions().mode() & 0o777;
 
             if ft.is_dir() {
@@ -307,7 +309,7 @@ fn collect_filtered_dirs(
         return false;
     }
     let mut need = fs::symlink_metadata(dir)
-        .map(|m| !m.file_type().is_symlink() && (m.permissions().mode() & 0o500) != 0o500)
+        .map(|m| !m.file_type().is_symlink() && ((m.permissions().mode() & 0o500) != 0o500 || (m.st_flags() & UF_IMMUTABLE) != 0))
         .unwrap_or(false);
     let _g = TempPermGuard::ensure(dir, 0o500);
     let Ok(rd) = fs::read_dir(dir) else {
@@ -316,31 +318,24 @@ fn collect_filtered_dirs(
     };
     for entry in rd.flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
-        if is_ignored_name(&name) {
-            need = true;
-            continue;
-        }
+        if is_always_ignored_name(&name) { need = true; continue; }
         let child = entry.path();
         if let Ok(m) = fs::symlink_metadata(&child) {
             let ft = m.file_type();
             let mode = m.permissions().mode() & 0o777;
-            if !ft.is_file() && !ft.is_dir() && !ft.is_symlink() {
-                need = true;
-                continue;
-            }
+            if is_ignored_entry(dir, &name, !ft.is_symlink() && ft.is_dir()) { need = true; continue; }
+            if !ft.is_file() && !ft.is_dir() && !ft.is_symlink() { need = true; continue; }
             if !ft.is_symlink()
-                && ((ft.is_file() && (mode & 0o400) == 0) || (ft.is_dir() && (mode & 0o500) != 0o500))
+                && ((m.st_flags() & UF_IMMUTABLE) != 0
+                    || (ft.is_file() && (mode & 0o400) == 0)
+                    || (ft.is_dir() && (mode & 0o500) != 0o500))
             {
                 need = true;
             }
-            if ft.is_dir() && collect_filtered_dirs(&child, depth + 1, filtered) {
-                need = true;
-            }
+            if ft.is_dir() && collect_filtered_dirs(&child, depth + 1, filtered) { need = true; }
         }
     }
-    if need {
-        filtered.insert(dir.to_path_buf());
-    }
+    if need { filtered.insert(dir.to_path_buf()); }
     need
 }
 
@@ -351,10 +346,7 @@ fn clone_filtered_inner(
     filtered: &std::collections::HashSet<PathBuf>,
 ) -> Result<(), AfuseError> {
     if depth >= MAX_WALK_DEPTH {
-        return Err(AfuseError::new(
-            ERR_EINVAL,
-            "directory nesting exceeded maximum depth limit",
-        ));
+        return Err(AfuseError::new(ERR_EINVAL, "directory nesting exceeded maximum depth limit"));
     }
     fs::create_dir_all(dst_dir).map_err(|e| AfuseError::new(e.raw_os_error().unwrap_or(1), format!("create_dir_all failed on {}: {}", dst_dir.display(), e)))?;
     let (_, src_mode) = lstat_inode_mode(src_dir)?;
@@ -364,11 +356,12 @@ fn clone_filtered_inner(
     for entry in rd {
         let entry = entry.map_err(|e| AfuseError::new(1, e.to_string()))?;
         let name = entry.file_name().to_string_lossy().into_owned();
-        if is_ignored_name(&name) { continue; }
+        if is_always_ignored_name(&name) { continue; }
         let s_child = entry.path();
         let d_child = dst_dir.join(&entry.file_name());
         let meta = fs::symlink_metadata(&s_child).map_err(|e| AfuseError::new(e.raw_os_error().unwrap_or(1), e.to_string()))?;
         let ft = meta.file_type();
+        if is_ignored_entry(src_dir, &name, !ft.is_symlink() && ft.is_dir()) { continue; }
         if !ft.is_file() && !ft.is_dir() && !ft.is_symlink() { continue; }
         if ft.is_dir() && filtered.contains(&s_child) {
             clone_filtered_inner(&s_child, &d_child, depth + 1, filtered)?;

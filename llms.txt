@@ -1,4 +1,4 @@
-# AgentFuse (`afuse`) v0.6.4
+# AgentFuse (`afuse`) v0.6.5
 
 > Millisecond-scale APFS Copy-on-Write local undo, selective path recovery, opt-in agent hooks, and CLI process-group circuit breaker for macOS coding agents (`Claude Code`, `Cursor`, `Codex`, `Aider`, `zsh`).
 
@@ -9,14 +9,14 @@ Autonomous CLI coding agents run `rm -rf`, `mv`, or mass file overwrites on dirt
 - Prevention, not recovery: `afuse` and the AgentFuse app restore only files snapshotted after protection was turned on. They cannot recover data deleted before installation or before the first snapshot, and they are not disk-scanning recovery tools.
 
 ## Core Mechanism (macOS 12.0+ APFS)
-1. **0-Byte External CoW Snapshots (`clonefile(2)`) + Auto-GC Cap**: Clones Git repos, plain folders (zero `.git` required), or individual single files (including items inside `~/Desktop`, `~/Documents`, `~/Downloads`, with sibling-file isolation) into an external same-volume vault (`~/.agent-fuse/vault.noindex`, `chmod 0700`, Spotlight excluded). Source rollbacks skip and preserve existing on-disk `node_modules`, `target`, `.build`, `.venv`, and `DerivedData` in place (if those dependency folders themselves were deleted, reinstall or rebuild them). Allocates `0 Bytes` of new data blocks at `t=0` and caps `auto:*` snapshots at `AFUSE_MAX_AUTO_SNAPS` (default `50`, with `auto:hook:*` capped at `20` and `auto:pre-restore` rolling-capped at `10`) while preserving manual milestones.
+1. **0-Byte External CoW Snapshots (`clonefile(2)`) + Auto-GC Cap**: Clones Git repos, plain folders (zero `.git` required), or individual single files (including items inside `~/Desktop`, `~/Documents`, `~/Downloads`, with sibling-file isolation) into an external same-volume vault (`~/.agent-fuse/vault.noindex`, `chmod 0700`, Spotlight excluded). Source rollbacks skip and preserve only build/cache directories (never regular files): existing on-disk `node_modules/`, `.venv/`, `DerivedData/`, Rust `target/` only when a sibling `Cargo.toml` exists, and Swift `.build/` only when a sibling `Package.swift` exists (non-Rust `target/` directories are snapshotted and restored; if skipped dependency folders themselves were deleted, reinstall or rebuild them). Allocates `0 Bytes` of new data blocks at `t=0` and caps `auto:*` snapshots at `AFUSE_MAX_AUTO_SNAPS` (default `50`, with `auto:hook:*` capped at `20` and `auto:pre-restore` rolling-capped at `10`) while preserving manual milestones.
 2. **In-Place Restore & Trash Auto-Purge (`renamex_np` + `fsgetpath`)**: Swaps full directories via `renamex_np(..., RENAME_SWAP)` preserving workspace root `cwd` Inode, restores individual protected files without disturbing siblings, or surgically restores relative paths (`afuse restore <snap> -- <path>...`). Purging matching `(fsid, ino)` copies moved into macOS `~/.Trash` on rebuild (or via `afuse purge-trash`) requires macOS Full Disk Access (FDA); without Full Disk Access, in-place rebuild still succeeds and already-emptied `ENOENT`/`ESTALE` entries retire automatically while real `TccDenied` prompts remain accurate. Creates an `auto:pre-restore` backup before every restore.
-3. **CLI-Only Process-Group Circuit Breaker (`afuse guard`)**: Available strictly in the open-source `afuse` CLI (not in the desktop GUI). Places agents in a dedicated process group (`posix_spawnp(POSIX_SPAWN_SETPGROUP)`), polls deletion, workspace & per-pgid write deltas (`proc_pid_rusage`), and `.git` 0-byte truncation every 15 ms, freezes runaway trees including background grandchildren with `SIGSTOP -pgid`, and reaps the full group with `SIGKILL -pgid` (exit code `99`). Default mode (`auto_rollback: false`) stops the runaway group without modifying files; pass `--auto-rollback` explicitly to roll back automatically to the pre-run snapshot.
-4. **Zero-Dotfile-Mutation Hooks & Opt-In Verified Upgrade**: `afuse hook zsh | claude` prints auditable snippets to stdout without silently editing `~/.zshrc` or `~/.claude/settings.json`. `afuse upgrade [--check]` performs zero background polling, exposes trusted GitHub `dmg_url` + `dmg_sha256_url` metadata in `--check` JSON, and verifies `SHA256SUMS` + `tar --numeric-owner -tvzf` preflight + Mach-O `codesign` strictly upon manual invocation. For the desktop `.app`, opt-in in-app `.dmg` updates enforce bundle identifier & version anti-downgrade verification, non-symlink bundle checks, detached post-exit relaunch, and `O_CLOEXEC` single-instance lock hygiene.
+3. **CLI-Only Process-Group Circuit Breaker (`afuse guard`)**: Available strictly in the open-source `afuse` CLI (not in the desktop GUI). Places agents in a dedicated process group (`posix_spawnp(POSIX_SPAWN_SETPGROUP)`), polls deletion, bulk shrink/non-zero overwrite, workspace & per-pgid write deltas (`proc_pid_rusage`, skipping build/cache ignored directories), and `.git` 0-byte truncation every 15 ms, freezes runaway trees including background grandchildren with `SIGSTOP -pgid`, and reaps the full group with `SIGKILL -pgid` (exit code `99`). Default mode (`auto_rollback: false`) stops the runaway group without modifying files; pass `--auto-rollback` explicitly to roll back automatically to the pre-run snapshot.
+4. **Zero-Dotfile-Mutation Hooks & Opt-In Verified Upgrade**: `.claude-plugin` / `SKILL.md` provides soft agent guidance only; active pre-command auto-snapshots require explicitly configuring `afuse hook claude` or `afuse hook zsh`. `afuse hook zsh | claude` prints auditable snippets to stdout without silently editing `~/.zshrc` or `~/.claude/settings.json`. `afuse upgrade [--check]` performs zero background polling, exposes trusted GitHub `dmg_url` + `dmg_sha256_url` metadata in `--check` JSON, and verifies `SHA256SUMS` + `tar --numeric-owner -tvzf` preflight + Mach-O `codesign` strictly upon manual invocation. For the desktop `.app`, opt-in in-app `.dmg` updates enforce bundle identifier & version anti-downgrade verification, non-symlink bundle checks, detached post-exit relaunch, and `O_CLOEXEC` single-instance lock hygiene.
 
 ## Verified Benchmarks (2015 MacBook Pro, Core i5-5257U, 8 GB RAM, macOS 12.7.6 APFS)
-- `afuse` MIT CLI binary: `< 900 KiB` per-arch stripped (`~897 KiB` per-arch; `1.69 MiB` Universal; `0` external Rust crates, 36 production `.rs` modules, 89/89 unit & chaos tests, links only `libSystem.B.dylib`)
-- `AgentFuse-0.6.4-macos.dmg`: `3.62 MiB` Universal (`< 5 MiB`; `~2.6 MiB` single-arch; `< 1.2 MiB` per-arch stripped AppKit GUI / `2.29 MiB` Universal + Retina `AppIcon.icns` + embedded CLI)
+- `afuse` MIT CLI binary: `< 900 KiB` per-arch stripped (`~897 KiB` per-arch; `1.69 MiB` Universal; `0` external Rust crates, `< 400` LOC per production `.rs`/`.c` module, links only `libSystem.B.dylib`)
+- `AgentFuse-0.6.5-macos.dmg`: `3.62 MiB` Universal (`< 5 MiB`; `~2.6 MiB` single-arch; `< 1.2 MiB` per-arch stripped AppKit GUI / `2.29 MiB` Universal + Retina `AppIcon.icns` + embedded CLI)
 - CLI Peak RSS (`afuse`): `2.00 MiB` (`2,097,152 B`) on 1,000-file snapshot; `3.31 MiB` (`3,473,408 B`) on chaos guard+restore; `1.38 MiB` (`1,445,888 B`) on 64 MiB streaming SHA-256 snapshot (desktop `AgentFusePro` GUI resident RSS is `~52 MiB`)
 - `snap --fast` (CLI median of 20 / P95): 142 files `13.4 / 18.5 ms` | 1,000 files `87.5 / 100.5 ms` | 10,000 files `384 / 415 ms`
 - `restore latest` after every file was deleted (`rm -rf`): 142 files `71.5 / 86.6 ms` | 1,000 files `442 / 536 ms` | 10,000 files `2.84 / 3.40 s`
@@ -32,17 +32,17 @@ Autonomous CLI coding agents run `rm -rf`, `mv`, or mass file overwrites on dirt
 
 ## Installation & Quickstart
 ```bash
-# MIT CLI v0.6.4 prebuilt Universal binary, no Rust toolchain (verify SHA-256, then install to ~/.local/bin):
-cd "$(mktemp -d)" && curl -fsSL -O https://github.com/topkyo/agent-fuse/releases/download/v0.6.4/afuse-macos-universal.tar.gz -O https://github.com/topkyo/agent-fuse/releases/download/v0.6.4/SHA256SUMS.txt
+# MIT CLI v0.6.5 prebuilt Universal binary, no Rust toolchain (verify SHA-256, then install to ~/.local/bin):
+cd "$(mktemp -d)" && curl -fsSL -O https://github.com/topkyo/agent-fuse/releases/download/v0.6.5/afuse-macos-universal.tar.gz -O https://github.com/topkyo/agent-fuse/releases/download/v0.6.5/SHA256SUMS.txt
 shasum -a 256 -c SHA256SUMS.txt --ignore-missing
 mkdir -p ~/.local/bin && tar xzf afuse-macos-universal.tar.gz -C ~/.local/bin
 
 # MIT CLI from source (macOS 12+ APFS, 0 external crates):
 cargo install --git https://github.com/topkyo/agent-fuse.git
 
-# Agent Skill in one line (Claude Code: ~/.claude/skills/; generic agents: ~/.agents/skills/agent-fuse/):
-mkdir -p ~/.claude/skills/agent-fuse && curl -fsSL https://raw.githubusercontent.com/topkyo/agent-fuse/v0.6.4/SKILL.md -o ~/.claude/skills/agent-fuse/SKILL.md
-# Opt-in hooks: `afuse hook zsh` covers Claude Code, Cursor, Codex, Gemini CLI, Aider; `afuse hook claude` prints a PreToolUse hook.
+# Agent Skill (soft guidance only; Claude Code: ~/.claude/skills/; generic agents: ~/.agents/skills/agent-fuse/):
+mkdir -p ~/.claude/skills/agent-fuse && curl -fsSL https://raw.githubusercontent.com/topkyo/agent-fuse/v0.6.5/SKILL.md -o ~/.claude/skills/agent-fuse/SKILL.md
+# Active pre-command hooks (opt-in): `afuse hook claude` prints a PreToolUse hook; `afuse hook zsh` covers zsh sessions.
 
 # Native AppKit Pro app + embedded afuse CLI (Homebrew 7+; last line clears quarantine before notarization):
 brew tap topkyo/tap

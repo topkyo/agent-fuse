@@ -297,3 +297,88 @@ fn hook_destructive_bash_quoted_paths_spaceless_redirect_and_zsh_quoted_cmd() {
         logged
     );
 }
+
+#[test]
+fn t06a_t08b_guard_catches_bulk_nonzero_overwrite_and_skips_node_modules_and_doctor_exdev() {
+    let sb = ScopedDir::new("t06a-t08b-guard");
+    let vault = sb.0.join("vault");
+    let ws = sb.0.join("ws");
+    fs::create_dir_all(ws.join("src")).unwrap();
+    fs::create_dir_all(&vault).unwrap();
+
+    for i in 0..30 {
+        fs::write(
+            ws.join(format!("src/f_{:02}.rs", i)),
+            format!("pub const MODULE_ID_{:02}: usize = {};\n", i, i),
+        )
+        .unwrap();
+    }
+
+    // T06a-1: bulk overwrite of 30 source files to 1-byte 'x' must trip fuse and auto-rollback.
+    let cfg = GuardConfig {
+        max_delete: 5,
+        max_write_mb: 64,
+        poll_ms: 5,
+        auto_rollback: true,
+    };
+    let rep_shrink = run_guarded_command_with_vault(
+        &ws,
+        Some(&vault),
+        &cfg,
+        &[
+            "sh".into(),
+            "-c".into(),
+            "for f in src/f_*.rs; do printf 'x' > \"$f\"; done".into(),
+        ],
+    )
+    .unwrap();
+    assert!(rep_shrink.tripped && rep_shrink.exit_code == EXIT_FUSE_TRIPPED && rep_shrink.auto_restored);
+    assert_eq!(
+        fs::read_to_string(ws.join("src/f_00.rs")).unwrap(),
+        "pub const MODULE_ID_00: usize = 0;\n"
+    );
+
+    // T06a-2: bulk same-length garbage overwrite must also trip fuse and auto-rollback.
+    let rep_same_len = run_guarded_command_with_vault(
+        &ws,
+        Some(&vault),
+        &cfg,
+        &[
+            "sh".into(),
+            "-c".into(),
+            "for f in src/f_*.rs; do printf 'ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ\n' > \"$f\"; done"
+                .into(),
+        ],
+    )
+    .unwrap();
+    assert!(rep_same_len.tripped && rep_same_len.exit_code == EXIT_FUSE_TRIPPED && rep_same_len.auto_restored);
+    assert_eq!(
+        fs::read_to_string(ws.join("src/f_29.rs")).unwrap(),
+        "pub const MODULE_ID_29: usize = 29;\n"
+    );
+
+    // T08b: large node_modules tree must be excluded from record_all_lens and walk_delta.
+    let nm_pkg = ws.join("node_modules/bigpkg");
+    fs::create_dir_all(&nm_pkg).unwrap();
+    for i in 0..300 {
+        fs::write(nm_pkg.join(format!("m_{}.js", i)), "module.exports = {};\n").unwrap();
+    }
+    let fsid = crate::apfs::statfs_info(&ws).unwrap().fsid;
+    let track = crate::guard_probe::collect_baseline_track(&ws, fsid);
+    assert_eq!(
+        track.baseline_file_lens.len(),
+        30,
+        "record_all_lens must skip node_modules"
+    );
+    fs::write(nm_pkg.join("new_cache.bin"), vec![0xAAu8; 256 * 1024]).unwrap();
+    let delta = crate::guard_probe::collect_workspace_written_bytes(
+        &ws,
+        false,
+        &track.baseline_file_lens,
+    );
+    assert_eq!(delta, 0, "walk_delta must skip node_modules writes");
+
+    // P1-3: doctor must validate workspace+vault binding and catch cross-volume EXDEV.
+    let doc_xdev = run_doctor_with_opts(&ws, Some(Path::new("/dev/null/crossvol")), false).unwrap();
+    assert!(!doc_xdev.workspace_valid && !doc_xdev.ok);
+}

@@ -497,3 +497,158 @@ fn max_walk_depth_128_boundary_completes_without_stack_overflow() {
         .unwrap_err();
     assert_eq!(err.code, ERR_EINVAL);
 }
+
+#[test]
+fn t04_uchg_immutable_file_restore_succeeds_and_vault_is_rm_rf_cleanable() {
+    let sb = ScopedDir::new("t04-uchg");
+    let ws = sb.0.join("ws");
+    let vault = sb.0.join("vault");
+    fs::create_dir_all(ws.join("sub")).unwrap();
+    fs::create_dir_all(&vault).unwrap();
+
+    let top_locked = ws.join("locked.txt");
+    let nested_locked = ws.join("sub/readonly.txt");
+    fs::write(&top_locked, b"top-secret-v1\n").unwrap();
+    fs::write(&nested_locked, b"nested-readonly-v1\n").unwrap();
+    fs::set_permissions(&nested_locked, fs::Permissions::from_mode(0o444)).unwrap();
+
+    for p in [&top_locked, &nested_locked] {
+        let st = Command::new("/usr/bin/chflags").arg("uchg").arg(p).status().unwrap();
+        assert!(st.success(), "chflags uchg failed on {:?}", p);
+    }
+
+    let snap = create_snapshot_opts_with_vault(&ws, Some(&vault), "t04-base", false).unwrap();
+
+    // Mutate top file (unlock, corrupt, re-lock uchg) and replace nested file.
+    let _ = Command::new("/usr/bin/chflags").arg("nouchg").arg(&top_locked).status();
+    fs::write(&top_locked, b"CORRUPTED\n").unwrap();
+    let st_relock = Command::new("/usr/bin/chflags").arg("uchg").arg(&top_locked).status().unwrap();
+    assert!(st_relock.success());
+
+    let rep = restore_snapshot_with_vault(&ws, Some(&vault), &snap.id, true).unwrap();
+    assert_eq!(rep.tree_sha256, snap.tree_sha256);
+    assert_eq!(fs::read_to_string(&top_locked).unwrap(), "top-secret-v1\n");
+    assert_eq!(fs::read_to_string(&nested_locked).unwrap(), "nested-readonly-v1\n");
+    assert_eq!(fs::symlink_metadata(&nested_locked).unwrap().permissions().mode() & 0o777, 0o444);
+
+    // Vault must NOT carry UF_IMMUTABLE flags: plain `/bin/rm -rf` must uninstall it cleanly.
+    let rm_st = Command::new("/bin/rm").args(["-rf"]).arg(&vault).status().unwrap();
+    assert!(rm_st.success(), "plain rm -rf failed to remove vault (uchg leaked into vault)");
+    assert!(!vault.exists());
+
+    // Unlock workspace files for ScopedDir cleanup.
+    let _ = Command::new("/usr/bin/chflags").args(["-R", "nouchg"]).arg(&ws).status();
+    let _ = fs::set_permissions(&nested_locked, fs::Permissions::from_mode(0o644));
+}
+
+#[test]
+fn t09_non_rust_target_and_build_dirs_and_regular_files_are_protected_and_restored() {
+    let sb = ScopedDir::new("t09-ignore-ctx");
+    let ws = sb.0.join("py-app");
+    let vault = sb.0.join("vault");
+    fs::create_dir_all(ws.join("src/target")).unwrap();
+    fs::create_dir_all(ws.join("target")).unwrap();
+    fs::create_dir_all(ws.join("docs/.build")).unwrap();
+    fs::create_dir_all(&vault).unwrap();
+
+    fs::write(ws.join("pyproject.toml"), b"[project]\nname = \"demo\"\n").unwrap();
+    fs::write(ws.join("src/target/router.py"), b"def route(): return 200\n").unwrap();
+    fs::write(ws.join("target/spec.md"), b"# Target Spec\n").unwrap();
+    fs::write(ws.join("docs/.build/manual.md"), b"# Build Manual\n").unwrap();
+    // Regular file named `node_modules` must NOT be skipped.
+    fs::write(ws.join("node_modules"), b"plain-file-named-node_modules\n").unwrap();
+
+    let snap = create_snapshot_opts_with_vault(&ws, Some(&vault), "py-base", false).unwrap();
+    assert_eq!(snap.project_files, 5);
+
+    fs::remove_dir_all(ws.join("src/target")).unwrap();
+    fs::remove_dir_all(ws.join("target")).unwrap();
+    fs::remove_dir_all(ws.join("docs/.build")).unwrap();
+    fs::remove_file(ws.join("node_modules")).unwrap();
+
+    // Selective restore of src/target/router.py must succeed.
+    let sel = crate::restore::restore_snapshot_paths_with_vault(
+        &ws,
+        Some(&vault),
+        &snap.id,
+        false,
+        &[String::from("src/target/router.py")],
+    )
+    .unwrap();
+    assert!(sel.selective);
+    assert_eq!(fs::read_to_string(ws.join("src/target/router.py")).unwrap(), "def route(): return 200\n");
+
+    // Full restore brings back all non-Rust/non-Swift dirs and regular files.
+    let rep = restore_snapshot_with_vault(&ws, Some(&vault), &snap.id, false).unwrap();
+    assert_eq!(rep.tree_sha256, snap.tree_sha256);
+    assert_eq!(fs::read_to_string(ws.join("target/spec.md")).unwrap(), "# Target Spec\n");
+    assert_eq!(fs::read_to_string(ws.join("docs/.build/manual.md")).unwrap(), "# Build Manual\n");
+    assert_eq!(fs::read_to_string(ws.join("node_modules")).unwrap(), "plain-file-named-node_modules\n");
+
+    // Verify real Cargo.toml + target/ and Package.swift + .build/ are still skipped.
+    let rs_ws = sb.0.join("rs-app");
+    fs::create_dir_all(rs_ws.join("target/debug")).unwrap();
+    fs::create_dir_all(rs_ws.join(".build/arm64")).unwrap();
+    fs::write(rs_ws.join("Cargo.toml"), b"[package]\nname=\"x\"\n").unwrap();
+    fs::write(rs_ws.join("Package.swift"), b"// swift-tools-version:5.9\n").unwrap();
+    fs::write(rs_ws.join("target/debug/bin"), b"artifact").unwrap();
+    fs::write(rs_ws.join(".build/arm64/out"), b"artifact").unwrap();
+    let rs_snap = create_snapshot_opts_with_vault(&rs_ws, Some(&vault), "rs-base", true).unwrap();
+    assert_eq!(rs_snap.project_files, 2);
+}
+
+#[test]
+fn t10_crash_leftover_keep_dirs_are_recovered_not_wiped_and_selective_avoids_unrelated_move() {
+    use std::os::unix::fs::MetadataExt;
+    let sb = ScopedDir::new("t10-keep-crash");
+    let ws = sb.0.join("ws");
+    let vault = sb.0.join("vault");
+    fs::create_dir_all(ws.join("packages/web/node_modules/pkg")).unwrap();
+    fs::create_dir_all(ws.join("src")).unwrap();
+    fs::create_dir_all(&vault).unwrap();
+
+    fs::write(ws.join("packages/web/app.ts"), b"export const v = 1;\n").unwrap();
+    fs::write(ws.join("packages/web/node_modules/pkg/index.js"), b"module.exports = 42;\n").unwrap();
+    fs::write(ws.join("src/fix.rs"), b"pub fn fix() -> u32 { 1 }\n").unwrap();
+
+    let snap = create_snapshot_opts_with_vault(&ws, Some(&vault), "t10-base", false).unwrap();
+
+    // 1. Selective restore of unrelated file must NOT relocate packages/web/node_modules.
+    let nm_ino_before = fs::symlink_metadata(ws.join("packages/web/node_modules")).unwrap().ino();
+    fs::write(ws.join("src/fix.rs"), b"broken\n").unwrap();
+    crate::restore::restore_snapshot_paths_with_vault(
+        &ws,
+        Some(&vault),
+        &snap.id,
+        false,
+        &[String::from("src/fix.rs")],
+    )
+    .unwrap();
+    let nm_ino_after = fs::symlink_metadata(ws.join("packages/web/node_modules")).unwrap().ino();
+    assert_eq!(nm_ino_before, nm_ino_after);
+    assert_eq!(fs::read_to_string(ws.join("src/fix.rs")).unwrap(), "pub fn fix() -> u32 { 1 }\n");
+
+    // 2. Simulate SIGKILL mid-restore: mapped .afuse.tmp.keep.* + deleted packages/web + legacy unmapped keep dir.
+    let crash_mapped = ws.join(".afuse.tmp.keep.99999.1");
+    fs::create_dir_all(&crash_mapped).unwrap();
+    fs::rename(ws.join("packages/web/node_modules"), crash_mapped.join("item-0")).unwrap();
+    fs::write(crash_mapped.join("manifest.tsv"), "item-0\tpackages/web/node_modules\n").unwrap();
+    fs::remove_dir_all(ws.join("packages/web")).unwrap();
+
+    let crash_unmapped = ws.join(".afuse.tmp.keep.88888.2/item-0");
+    fs::create_dir_all(&crash_unmapped).unwrap();
+    fs::write(crash_unmapped.join("precious.txt"), b"never-wipe-me\n").unwrap();
+
+    let rep = restore_snapshot_with_vault(&ws, Some(&vault), &snap.id, false).unwrap();
+    assert_eq!(rep.tree_sha256, snap.tree_sha256);
+    assert_eq!(
+        fs::read_to_string(ws.join("packages/web/node_modules/pkg/index.js")).unwrap(),
+        "module.exports = 42;\n"
+    );
+    assert!(!crash_mapped.exists(), "fully recovered keep stage dir should be removed cleanly");
+    assert_eq!(
+        fs::read_to_string(crash_unmapped.join("precious.txt")).unwrap(),
+        "never-wipe-me\n",
+        "unmapped .afuse.tmp.keep.* must never be destroyed by restore"
+    );
+}

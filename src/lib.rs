@@ -4,7 +4,7 @@
 //! - `error`: Unified errno-backed error type (`AfuseError`) & fuse exit code.
 //! - `sha256`: Pure Rust FIPS 180-4 SHA-256 implementation.
 //! - `unicode_norm`: Pure Rust Unicode NFD decomposition & CCC ordering for APFS path parity.
-//! - `apfs`: Exclusive `unsafe` C-shim boundary (`darwin_shim.c`: `clonefile(2)`,
+//! - `apfs`: Exclusive `unsafe` C-shim boundary (`darwin_shim.c` / `darwin_proc_shim.c`: `clonefile(2)`,
 //!   `renamex_np(2) RENAME_SWAP`, `statfs64(2)`, `flock(2)`, `fsgetpath`, `posix_spawnp(POSIX_SPAWN_SETPGROUP)`).
 //! - `vault` / `vault_policy`: Arbitrary plain folder (`.git` optional) & single-file (`TargetKind`)
 //!   guardian with physical system/container-root blacklist, same-APFS check & exclusive vault flock.
@@ -12,7 +12,7 @@
 //! - `meta`: `SnapshotMeta`, `SnapshotOrigin` key-value serializer, compound summaries & sanitizer.
 //! - `manifest`: Filtered tree cloning, fast tree stats, Merkle SHA-256 & `meta.kv` persistence.
 //! - `snapshot` / `diff` / `diff_rename` / `rolling`: Atomic snapshot creation, fast dedup, NFD-safe diffing, first-class `RenamePair` detection & append-only rolling baseline.
-//! - `restore` / `restore_tree` / `restore_fast`: Atomic root-Inode-preserving full/selective restore, append-only head progression & ignored-subtree stash.
+//! - `restore` / `restore_tree` / `restore_keep` / `restore_fast`: Atomic root-Inode-preserving full/selective restore, crash-safe ignored-subtree preservation & append-only head progression.
 //! - `trash` / `trash_ledger`: Monotonic `known_inodes.tsv` ledger & Darwin `fsgetpath` exact `(fsid, ino)` Trash cleanup with TCC fallback.
 //! - `relocate` / `vault_gc`: Same-volume `fsgetpath` target locate, atomic `O(1)` vault relocation & orphan vault GC.
 //! - `prune`: Orphan staging cleanup, `auto:*` rolling quota GC & label-filtered pruning.
@@ -39,6 +39,7 @@ pub mod prune;
 pub mod relocate;
 pub mod restore;
 pub(crate) mod restore_fast;
+pub(crate) mod restore_keep;
 pub mod restore_tree;
 pub mod rolling;
 pub mod sha256;
@@ -109,9 +110,9 @@ pub use upgrade::{
     ReleaseInfo, UpgradeApplyReport, UpgradeCheckReport,
 };
 pub use vault::{
-    is_ignored_name, prepare_live_workspace_vault_with, prepare_workspace_vault,
-    prepare_workspace_vault_with, reject_forbidden_workspace_paths, resolve_vault_base,
-    resolve_workspace_vault_recovery, validate_workspace_binding,
+    is_ignored_entry, is_ignored_name, is_ignored_path, prepare_live_workspace_vault_with,
+    prepare_workspace_vault, prepare_workspace_vault_with, reject_forbidden_workspace_paths,
+    resolve_vault_base, resolve_workspace_vault_recovery, validate_workspace_binding,
     validate_workspace_binding_with_vault, TargetKind, ValidatedWorkspace,
 };
 

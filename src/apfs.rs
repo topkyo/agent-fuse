@@ -24,6 +24,7 @@ extern "C" {
     ) -> i32;
     fn afuse_lstat_inode_mode(path: *const i8, ino: *mut u64, mode: *mut u32) -> i32;
     fn afuse_chmod_nofollow(path: *const i8, mode: u32) -> i32;
+    fn afuse_clear_immutable_nofollow(path: *const i8) -> i32;
     fn afuse_force_unlock_path(path: *const i8) -> i32;
     fn afuse_remove_all_nofollow(path: *const i8) -> i32;
     fn afuse_acquire_flock(lock_path: *const i8, out_fd: *mut i32) -> i32;
@@ -238,6 +239,14 @@ pub(crate) fn swap_paths(a: &Path, b: &Path) -> Result<(), AfuseError> {
             rc,
             format!("renamex_np swap failed: errno={}", rc),
         ))
+    }
+}
+
+pub(crate) fn clear_immutable_nofollow(p: &Path) {
+    if let Ok(cp) = c_path(p) {
+        unsafe {
+            let _ = afuse_clear_immutable_nofollow(cp.as_ptr());
+        }
     }
 }
 

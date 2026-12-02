@@ -5,7 +5,7 @@ use crate::relocate::inspect_vault_orphans;
 use crate::snapshot::list_snapshots_unlocked;
 use crate::trash::allowed_trash_roots;
 use crate::vault::{
-    check_workspace_path_rules, resolve_vault_base, resolve_workspace_vault_recovery,
+    resolve_vault_base, resolve_workspace_vault_recovery, validate_workspace_binding_with_vault,
 };
 use std::env;
 use std::fs;
@@ -111,7 +111,7 @@ pub fn run_doctor_with_opts(
             ));
         }
         target_ws = fs::canonicalize(workspace).unwrap_or_else(|_| workspace.to_path_buf());
-        workspace_valid = check_workspace_path_rules(&target_ws).is_ok();
+        workspace_valid = validate_workspace_binding_with_vault(&target_ws, vault_override).is_ok();
         stat_dir = if target_ws.is_dir() {
             target_ws.clone()
         } else {

@@ -8,9 +8,11 @@ description: >-
   while the shell's root directory inode stays intact.
 ---
 
-# Agent-Fuse (`afuse` v0.6.4) · Workspace Undo for Coding Agents
+# Agent-Fuse (`afuse` v0.6.5) · Workspace Undo for Coding Agents
 
 `afuse` clones the workspace (uncommitted edits, untracked files, `.git`) into a same-volume vault at `~/.agent-fuse/vault.noindex` with `clonefile(2)`, so a snapshot costs 0 bytes until files diverge. Pass `--json` on every call and parse the output.
+
+Note on scope: installing `.claude-plugin` or this `SKILL.md` provides soft agent guidance only and does not install automatic command hooks. For active pre-command auto-snapshots, the user must explicitly configure `afuse hook claude` (or `afuse hook zsh`). Snapshots skip only build/cache directories (never regular files): existing on-disk `node_modules/`, `.venv/`, `DerivedData/`, Rust `target/` only beside `Cargo.toml`, and Swift `.build/` only beside `Package.swift`.
 
 ## Step 1 · Find `afuse` and Validate the Workspace
 
@@ -62,7 +64,7 @@ done
 "$AFUSE" --workspace "$PWD" --json guard --max-delete 15 --max-write-mb 256 --auto-rollback -- sh -c "<risky-cmd>"
 ```
 
-`guard` runs the command in its own process group and polls every 15 ms. When deletes or writes cross the limit, it sends `SIGSTOP`, then `SIGKILL` to the whole group. It rolls the workspace back in place only because `--auto-rollback` is set; without that flag, restore by hand as in Step 3. Exit code `99` means the breaker tripped.
+`guard` runs the command in its own process group and polls every 15 ms. When deletes, bulk truncations/overwrites, or writes cross the limit, it sends `SIGSTOP`, then `SIGKILL` to the whole group. It rolls the workspace back in place only because `--auto-rollback` is set; without that flag, restore by hand as in Step 3. Exit code `99` means the breaker tripped.
 
 ## Do Not, Unless the User Asks
 

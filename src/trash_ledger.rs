@@ -3,7 +3,7 @@ use crate::error::{ERR_ENOENT, ERR_ESTALE};
 use crate::manifest::SnapshotMeta;
 use crate::snapshot::list_snapshots_unlocked;
 use crate::unicode_norm::canonical_rel_key;
-use crate::vault::{is_ignored_name, TargetKind};
+use crate::vault::{is_always_ignored_name, is_ignored_entry, TargetKind};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fs;
 use std::os::unix::fs::MetadataExt;
@@ -75,9 +75,11 @@ pub(crate) fn collect_live_path_inodes(ws: &Path, kind: TargetKind) -> Vec<(u64,
         for entry in rd.flatten() {
             if out.len() >= MAX_TRACKED_INODES { break; }
             let name = entry.file_name().to_string_lossy().into_owned();
-            if is_ignored_name(&name) { continue; }
+            if is_always_ignored_name(&name) { continue; }
             let p = entry.path();
             let Ok(meta) = fs::symlink_metadata(&p) else { continue };
+            let is_dir = meta.file_type().is_dir() && !meta.file_type().is_symlink();
+            if is_ignored_entry(&dir, &name, is_dir) { continue; }
             let ino = meta.ino();
             if ino > 0 && seen.insert(ino) {
                 if let Ok(rel) = p.strip_prefix(ws) {

@@ -1,4 +1,6 @@
-use crate::apfs::{force_remove_all, force_unlock, lstat_inode_mode, swap_paths, TMP_SEQ};
+use crate::apfs::{
+    clear_immutable_nofollow, force_remove_all, force_unlock, lstat_inode_mode, swap_paths, TMP_SEQ,
+};
 use crate::diff::diff_fast_unlocked;
 use crate::error::{AfuseError, ERR_EACCES, ERR_EINVAL, ERR_ENOENT};
 use crate::fs_guard::clonefile_readable;
@@ -266,6 +268,7 @@ pub(crate) fn verify_root_inode(ws: &Path, ino_before: u64) -> Result<u64, Afuse
 }
 
 fn commit_staged_entry(tmp_new: &Path, target: &Path, tmp_old: &Path) -> Result<(), AfuseError> {
+    clear_immutable_nofollow(tmp_new);
     if fs::symlink_metadata(target).is_err() {
         return fs::rename(tmp_new, target).map_err(|e| {
             let _ = force_remove_all(tmp_new);

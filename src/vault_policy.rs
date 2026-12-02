@@ -2,7 +2,7 @@ use crate::apfs::{can_read_write, current_euid, real_home_dir};
 use crate::error::{AfuseError, ERR_EACCES, ERR_EINVAL, ERR_ENOENT};
 use crate::meta::read_verified_snap_meta;
 use crate::unicode_norm::{path_eq_casefold_nfd, path_starts_with_casefold_nfd};
-use crate::vault::{is_ignored_name, TargetKind};
+use crate::vault::{is_ignored_entry, TargetKind};
 use std::env;
 use std::fs;
 use std::os::unix::fs::MetadataExt;
@@ -157,12 +157,9 @@ pub(crate) fn enforce_target_leaf_and_access(
     kind: TargetKind,
 ) -> Result<(), AfuseError> {
     if let Some(name) = ws.file_name().and_then(|n| n.to_str()) {
-        let is_cargo_target = name == "target"
-            && ws
-                .parent()
-                .map(|p| fs::symlink_metadata(p.join("Cargo.toml")).is_ok())
-                .unwrap_or(false);
-        if name.eq_ignore_ascii_case(".git") || (is_ignored_name(name) && (name != "target" || is_cargo_target)) {
+        let is_dir = kind == TargetKind::Directory;
+        let parent = ws.parent().unwrap_or(Path::new("/"));
+        if name.eq_ignore_ascii_case(".git") || is_ignored_entry(parent, name, is_dir) {
             return Err(AfuseError::new(
                 ERR_EINVAL,
                 format!("binding protected or ignored leaf '{}' is forbidden", name),

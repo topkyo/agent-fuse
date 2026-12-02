@@ -10,14 +10,14 @@ use crate::restore_fast::{
     verify_snapshot_tree, workspace_differs_fast_check,
 };
 use crate::restore_tree::{
-    align_ancestor_case, find_single_snap_file, lock_guard_single_dir, prepare_ancestors_writable,
-    resolve_disk_rel_path, same_disk_entry, selective_differs, top_level_nfd_key,
-    validate_rel_restore_path, workspace_differs_full, HeteroStashGuard, NestedIgnoredGuard,
-    UnlockedDirsGuard,
+    align_ancestor_case, find_single_snap_file, is_keep_stage_name, lock_guard_single_dir,
+    prepare_ancestors_writable, recover_orphan_keeps, resolve_disk_rel_path, same_disk_entry,
+    selective_differs, top_level_nfd_key, validate_rel_restore_path, workspace_differs_full,
+    HeteroStashGuard, NestedIgnoredGuard, UnlockedDirsGuard,
 };
 use crate::trash::{purge_trashed_counterparts, purge_trashed_selective_paths, TrashCleanupStatus};
 use crate::unicode_norm::components_equal_casefold_nfd;
-use crate::vault::{is_ignored_name, lock_vault, resolve_workspace_vault_recovery, TargetKind};
+use crate::vault::{is_ignored_path, lock_vault, resolve_workspace_vault_recovery, TargetKind};
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
 use std::fs;
@@ -179,7 +179,7 @@ pub fn restore_snapshot_opts_with_vault(
     for entry in fs::read_dir(&snap_tree).map_err(|e| AfuseError::new(1, e.to_string()))? {
         let entry = entry.map_err(|e| AfuseError::new(1, e.to_string()))?;
         let name = entry.file_name();
-        if !is_ignored_name(&name.to_string_lossy()) {
+        if !is_ignored_path(&entry.path()) {
             snap_children.insert(top_level_nfd_key(&name), (name, entry.path()));
         }
     }
@@ -188,10 +188,10 @@ pub fn restore_snapshot_opts_with_vault(
         let entry = entry.map_err(|e| AfuseError::new(1, e.to_string()))?;
         let name = entry.file_name();
         let name_str = name.to_string_lossy();
-        if name_str == nested_guard.stage_name { continue; }
+        if name_str == nested_guard.stage_name || is_keep_stage_name(&name_str) { continue; }
         if name_str.starts_with(".afuse.tmp.") {
             let _ = force_remove_all(&entry.path());
-        } else if !is_ignored_name(&name_str) {
+        } else if !is_ignored_path(&entry.path()) {
             ws_children.push((top_level_nfd_key(&name), name));
         }
     }
@@ -239,6 +239,7 @@ pub fn restore_snapshot_opts_with_vault(
         }
     }
     nested_guard.restore_back()?;
+    recover_orphan_keeps(&ws);
     let _ = chmod_nofollow(&ws, meta.root_mode & 0o777);
     hetero.commit();
     let ino_after = verify_root_inode(&ws, ino_before)?;
@@ -292,13 +293,28 @@ pub fn restore_snapshot_paths_with_vault(
         let pair = (snap_rel, live_rel);
         if !resolved.contains(&pair) { resolved.push(pair); }
     }
+    let mut preserve_targets = Vec::new();
+    for (snap_rel_opt, live_rel_opt) in &resolved {
+        if let Some(sr) = snap_rel_opt {
+            if is_ignored_path(&snap_tree.join(sr)) {
+                return Err(AfuseError::new(ERR_EINVAL, "rejected ignored directory target"));
+            }
+            preserve_targets.push(sr.clone());
+        }
+        if let Some(lr) = live_rel_opt {
+            if is_ignored_path(&ws.join(lr)) {
+                return Err(AfuseError::new(ERR_EINVAL, "rejected ignored directory target"));
+            }
+            preserve_targets.push(lr.clone());
+        }
+    }
     let touches_live = resolved.iter().any(|(_, live_opt)| live_opt.is_some());
     let effective_backup = safety_backup && touches_live && selective_differs(&ws, &snap_tree, &resolved);
     let mut dir_guard = UnlockedDirsGuard::new();
     if ws_is_real_dir { dir_guard.unlock_if_needed(&ws)?; }
     let (ino_before, safety_id, mut hetero) =
         prepare_restore_stage(&ws, &ws_vault, effective_backup, safety_backup)?;
-    let mut nested_guard = NestedIgnoredGuard::preserve(&ws)?;
+    let mut nested_guard = NestedIgnoredGuard::preserve_for_targets(&ws, &preserve_targets)?;
     for (snap_rel_opt, live_rel_opt) in &resolved {
         if let Some(snap_rel) = snap_rel_opt {
             if let Some(live_rel) = live_rel_opt {
@@ -318,6 +334,7 @@ pub fn restore_snapshot_paths_with_vault(
         }
     }
     nested_guard.restore_back()?;
+    recover_orphan_keeps(&ws);
     dir_guard.restore_all();
     hetero.commit();
     let ino_after = verify_root_inode(&ws, ino_before)?;

@@ -1,14 +1,17 @@
 use crate::apfs::{
-    chmod_nofollow, clonefile_nofollow, force_remove_all, force_unlock, random_hex_suffix,
-    MAX_WALK_DEPTH, TMP_SEQ,
+    chmod_nofollow, clear_immutable_nofollow, clonefile_nofollow, force_remove_all, force_unlock,
+    random_hex_suffix, MAX_WALK_DEPTH, TMP_SEQ,
 };
 use crate::error::{AfuseError, ERR_EACCES, ERR_EINVAL};
-use crate::vault::is_ignored_name;
+use crate::vault::{is_always_ignored_name, is_ignored_entry};
 use std::fs;
+use std::os::macos::fs::MetadataExt as MacosMetadataExt;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 use std::time::{SystemTime, UNIX_EPOCH};
+
+const UF_IMMUTABLE: u32 = 0x0000_0002;
 
 pub(crate) struct TempPermGuard {
     restore: Option<(PathBuf, u32)>,
@@ -65,12 +68,15 @@ fn clone_dir_fallback_readable(
     for entry in rd {
         let entry = entry.map_err(|e| AfuseError::new(1, e.to_string()))?;
         let name = entry.file_name().to_string_lossy().into_owned();
-        if is_ignored_name(&name) {
+        if is_always_ignored_name(&name) {
             continue;
         }
         let child_src = entry.path();
         if let Ok(cm) = fs::symlink_metadata(&child_src) {
             let cft = cm.file_type();
+            if is_ignored_entry(src, &name, !cft.is_symlink() && cft.is_dir()) {
+                continue;
+            }
             if !cft.is_file() && !cft.is_dir() && !cft.is_symlink() {
                 continue;
             }
@@ -86,6 +92,7 @@ fn clonefile_readable_depth(src: &Path, dst: &Path, depth: usize) -> Result<(), 
         if !m.file_type().is_symlink() {
             let orig = m.permissions().mode() & 0o777;
             let is_dir = m.file_type().is_dir();
+            let has_uchg = (m.st_flags() & UF_IMMUTABLE) != 0;
             let need = if is_dir { 0o500 } else { 0o400 };
             if (orig & need) != need {
                 let _g = TempPermGuard::ensure(src, need);
@@ -104,7 +111,12 @@ fn clonefile_readable_depth(src: &Path, dst: &Path, depth: usize) -> Result<(), 
                 }
             }
             return match clonefile_nofollow(src, dst) {
-                Ok(()) => Ok(()),
+                Ok(()) => {
+                    if has_uchg {
+                        clear_immutable_nofollow(dst);
+                    }
+                    Ok(())
+                }
                 Err(e) if is_dir && e.code == ERR_EACCES => {
                     clone_dir_fallback_readable(src, dst, orig, depth)
                 }
@@ -220,8 +232,16 @@ fn force_unlock_tree_depth(p: &Path, depth: usize) {
         if !meta.file_type().is_symlink() && meta.file_type().is_dir() {
             if let Ok(rd) = fs::read_dir(p) {
                 for entry in rd.flatten() {
-                    if !is_ignored_name(&entry.file_name().to_string_lossy()) {
-                        force_unlock_tree_depth(&entry.path(), depth + 1);
+                    let name = entry.file_name().to_string_lossy().into_owned();
+                    if is_always_ignored_name(&name) {
+                        continue;
+                    }
+                    let cp = entry.path();
+                    let is_dir = fs::symlink_metadata(&cp)
+                        .map(|m| !m.file_type().is_symlink() && m.file_type().is_dir())
+                        .unwrap_or(false);
+                    if !is_ignored_entry(p, &name, is_dir) {
+                        force_unlock_tree_depth(&cp, depth + 1);
                     }
                 }
             }

@@ -58,11 +58,45 @@ impl Drop for VaultLock {
         release_flock(self.fd);
     }
 }
+pub fn is_always_ignored_name(name: &str) -> bool {
+    name == ".DS_Store" || name.starts_with(".afuse.tmp.")
+}
+
 pub fn is_ignored_name(name: &str) -> bool {
-    matches!(
-        name,
-        "node_modules" | "target" | ".build" | ".venv" | "DerivedData" | ".DS_Store"
-    ) || name.starts_with(".afuse.tmp.")
+    matches!(name, "node_modules" | ".venv" | "DerivedData" | ".DS_Store")
+        || name.starts_with(".afuse.tmp.")
+}
+
+pub fn is_ignored_entry(parent_dir: &Path, name: &str, is_dir: bool) -> bool {
+    if is_always_ignored_name(name) {
+        return true;
+    }
+    if !is_dir {
+        return false;
+    }
+    if matches!(name, "node_modules" | ".venv" | "DerivedData") {
+        return true;
+    }
+    if name == "target" {
+        return fs::symlink_metadata(parent_dir.join("Cargo.toml")).is_ok();
+    }
+    if name == ".build" {
+        return fs::symlink_metadata(parent_dir.join("Package.swift")).is_ok();
+    }
+    false
+}
+
+pub fn is_ignored_path(path: &Path) -> bool {
+    let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
+        return false;
+    };
+    if is_always_ignored_name(name) {
+        return true;
+    }
+    let is_dir = fs::symlink_metadata(path)
+        .map(|m| !m.file_type().is_symlink() && m.file_type().is_dir())
+        .unwrap_or(false);
+    is_ignored_entry(path.parent().unwrap_or(Path::new("/")), name, is_dir)
 }
 
 pub fn resolve_vault_base() -> Result<PathBuf, AfuseError> {

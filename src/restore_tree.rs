@@ -1,7 +1,7 @@
-//! Tree restoration helpers: recursive readonly permission guards, deep ignored
-//! subtree preservation (node_modules/target/.venv), and Unicode NFD path lookup.
+//! Tree restoration helpers: recursive readonly permission guards, Unicode NFD
+//! path lookup, and selective path validation.
 
-use crate::apfs::{force_remove_all, force_unlock, MAX_WALK_DEPTH, TMP_SEQ};
+use crate::apfs::MAX_WALK_DEPTH;
 use crate::error::{AfuseError, ERR_EINVAL};
 pub(crate) use crate::fs_guard::HeteroStashGuard;
 pub use crate::fs_guard::{
@@ -9,12 +9,13 @@ pub use crate::fs_guard::{
     UnlockedDirsGuard,
 };
 use crate::manifest::{compute_single_file_manifest, compute_tree_manifest};
+pub(crate) use crate::restore_keep::{is_keep_stage_name, recover_orphan_keeps};
+pub use crate::restore_keep::NestedIgnoredGuard;
 use crate::unicode_norm::{components_equal_canonical, components_equal_casefold_nfd, to_nfd};
-use crate::vault::{is_ignored_name, TargetKind};
+use crate::vault::{is_always_ignored_name, is_ignored_entry, is_ignored_name, TargetKind};
 use std::fs;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Component, Path, PathBuf};
-use std::sync::atomic::Ordering;
 
 pub fn same_disk_entry(a: &Path, b: &Path) -> bool {
     let Ok(ma) = fs::symlink_metadata(a) else { return false };
@@ -96,176 +97,6 @@ pub fn resolve_disk_rel_path(base: &Path, rel: &Path) -> Result<Option<PathBuf>,
         }
     }
     Ok(Some(disk_rel))
-}
-
-struct PreservedSubtree {
-    rel: PathBuf,
-    staged: PathBuf,
-}
-
-pub struct NestedIgnoredGuard {
-    ws: PathBuf,
-    stage_root: PathBuf,
-    pub stage_name: String,
-    moved: Vec<PreservedSubtree>,
-}
-
-fn collect_and_move_nested(
-    dir: &Path,
-    rel_prefix: &Path,
-    depth: usize,
-    stage_root: &Path,
-    guard: &mut UnlockedDirsGuard,
-    moved: &mut Vec<PreservedSubtree>,
-) -> Result<(), AfuseError> {
-    if depth >= MAX_WALK_DEPTH {
-        return Err(AfuseError::new(
-            ERR_EINVAL,
-            "directory nesting exceeded maximum depth limit",
-        ));
-    }
-    let rd = match fs::read_dir(dir) {
-        Ok(rd) => rd,
-        Err(_) => {
-            if guard.unlock_if_needed(dir).is_err() {
-                return Ok(());
-            }
-            match fs::read_dir(dir) {
-                Ok(rd) => rd,
-                Err(_) => return Ok(()),
-            }
-        }
-    };
-    let mut entries: Vec<_> = rd.flatten().collect();
-    entries.sort_by_key(|e| e.file_name());
-    for entry in entries {
-        let name = entry.file_name();
-        let name_str = name.to_string_lossy();
-        if name_str.starts_with(".afuse.tmp.") || name_str == ".git" {
-            continue;
-        }
-        if depth == 0 && is_ignored_name(&name_str) {
-            continue;
-        }
-        let path = entry.path();
-        let Ok(meta) = fs::symlink_metadata(&path) else {
-            continue;
-        };
-        if meta.file_type().is_symlink() {
-            continue;
-        }
-        let rel = rel_prefix.join(&name);
-        if depth >= 1 && is_ignored_name(&name_str) {
-            guard.unlock_if_needed(dir)?;
-            force_unlock(&path);
-            let staged = stage_root.join(format!("item-{}", moved.len()));
-            fs::rename(&path, &staged).map_err(|e| {
-                AfuseError::new(e.raw_os_error().unwrap_or(1), format!("preserve ignored subtree: {}", e))
-            })?;
-            moved.push(PreservedSubtree { rel, staged });
-        } else if meta.file_type().is_dir() {
-            collect_and_move_nested(&path, &rel, depth + 1, stage_root, guard, moved)?;
-        }
-    }
-    Ok(())
-}
-
-impl NestedIgnoredGuard {
-    pub fn preserve(ws: &Path) -> Result<Self, AfuseError> {
-        let seq = TMP_SEQ.fetch_add(1, Ordering::Relaxed);
-        let stage_name = format!(".afuse.tmp.keep.{}.{}", std::process::id(), seq);
-        let stage_root = ws.join(&stage_name);
-        fs::create_dir_all(&stage_root)
-            .map_err(|e| AfuseError::new(e.raw_os_error().unwrap_or(1), e.to_string()))?;
-        let mut dir_guard = UnlockedDirsGuard::new();
-        let mut moved = Vec::new();
-        let res = collect_and_move_nested(ws, Path::new(""), 0, &stage_root, &mut dir_guard, &mut moved);
-        dir_guard.restore_all();
-        if let Err(e) = res {
-            let mut rollback = Self {
-                ws: ws.to_path_buf(),
-                stage_root,
-                stage_name,
-                moved,
-            };
-            let _ = rollback.restore_back();
-            return Err(e);
-        }
-        Ok(Self {
-            ws: ws.to_path_buf(),
-            stage_root,
-            stage_name,
-            moved,
-        })
-    }
-
-    fn is_real_dir_chain(root: &Path, rel: &Path, dir_guard: &mut UnlockedDirsGuard) -> bool {
-        let mut cur = root.to_path_buf();
-        for comp in rel.components() {
-            cur.push(comp);
-            match fs::symlink_metadata(&cur) {
-                Ok(m) if !m.file_type().is_symlink() && m.file_type().is_dir() => {
-                    if dir_guard.unlock_if_needed(&cur).is_err() {
-                        return false;
-                    }
-                }
-                _ => return false,
-            }
-        }
-        true
-    }
-
-    pub fn restore_back(&mut self) -> Result<(), AfuseError> {
-        let mut dir_guard = UnlockedDirsGuard::new();
-        let items = std::mem::take(&mut self.moved);
-        let mut first_err: Option<AfuseError> = None;
-        for item in items {
-            let parent_rel = item.rel.parent().unwrap_or(Path::new(""));
-            if !parent_rel.as_os_str().is_empty() && !Self::is_real_dir_chain(&self.ws, parent_rel, &mut dir_guard) {
-                let _ = force_remove_all(&item.staged);
-                continue;
-            }
-            let dst = self.ws.join(&item.rel);
-            if fs::symlink_metadata(&dst).is_ok() {
-                let _ = force_remove_all(&item.staged);
-                continue;
-            }
-            if let Err(e) = prepare_ancestors_writable(&self.ws, &item.rel, false, &mut dir_guard) {
-                if first_err.is_none() {
-                    first_err = Some(e);
-                }
-                continue;
-            }
-            if let Err(e) = fs::rename(&item.staged, &dst) {
-                if first_err.is_none() {
-                    first_err = Some(AfuseError::new(e.raw_os_error().unwrap_or(1), e.to_string()));
-                }
-            }
-        }
-        dir_guard.restore_all();
-        if let Some(e) = first_err {
-            return Err(AfuseError::new(
-                e.code,
-                format!(
-                    "{} (preserved ignored subtrees kept safely in {})",
-                    e.message,
-                    self.stage_root.display()
-                ),
-            ));
-        }
-        let _ = force_remove_all(&self.stage_root);
-        Ok(())
-    }
-}
-
-impl Drop for NestedIgnoredGuard {
-    fn drop(&mut self) {
-        if !self.moved.is_empty() {
-            let _ = self.restore_back();
-        } else {
-            let _ = fs::remove_dir(&self.stage_root);
-        }
-    }
 }
 
 /// Normalizes top-level file names using NFD key comparison.
@@ -354,10 +185,15 @@ pub fn workspace_has_visible_files(ws: &Path) -> bool {
         if depth >= MAX_WALK_DEPTH { continue; }
         let Ok(rd) = fs::read_dir(&dir) else { continue };
         for entry in rd.flatten() {
-            if is_ignored_name(&entry.file_name().to_string_lossy()) { continue; }
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if is_always_ignored_name(&name) { continue; }
             let p = entry.path();
             match fs::symlink_metadata(&p) {
-                Ok(m) if !m.file_type().is_symlink() && m.file_type().is_dir() => stack.push((p, depth + 1)),
+                Ok(m) if !m.file_type().is_symlink() && m.file_type().is_dir() => {
+                    if !is_ignored_entry(&dir, &name, true) {
+                        stack.push((p, depth + 1));
+                    }
+                }
                 Ok(_) => return true,
                 Err(_) => {}
             }
@@ -374,19 +210,23 @@ pub fn validate_rel_restore_path(raw: &str) -> Result<PathBuf, AfuseError> {
     if p.is_absolute() {
         return Err(AfuseError::new(ERR_EINVAL, "selective restore rejects absolute paths"));
     }
-    let mut clean = PathBuf::new();
+    let mut raw_segs = Vec::new();
     for comp in p.components() {
         match comp {
-            Component::Normal(seg) => {
-                let s = seg.to_string_lossy();
-                if s.starts_with(".afuse.tmp.") || is_ignored_name(&s) {
-                    return Err(AfuseError::new(ERR_EINVAL, "rejected internal or ignored segment"));
-                }
-                clean.push(seg);
-            }
+            Component::Normal(seg) => raw_segs.push(seg),
             Component::CurDir => {}
             _ => return Err(AfuseError::new(ERR_EINVAL, "rejected '..' or root traversal")),
         }
+    }
+    let mut clean = PathBuf::new();
+    let total = raw_segs.len();
+    for (idx, seg) in raw_segs.into_iter().enumerate() {
+        let s = seg.to_string_lossy();
+        let is_non_leaf = idx + 1 < total;
+        if is_always_ignored_name(&s) || (is_non_leaf && is_ignored_name(&s)) {
+            return Err(AfuseError::new(ERR_EINVAL, "rejected internal or ignored segment"));
+        }
+        clean.push(seg);
     }
     if clean.as_os_str().is_empty() {
         return Err(AfuseError::new(ERR_EINVAL, "restore path resolves to workspace root"));

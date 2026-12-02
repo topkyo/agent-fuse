@@ -1,4 +1,4 @@
-# ⚡️ `agent-fuse` (`afuse`) v0.6.4
+# ⚡️ `agent-fuse` (`afuse`) v0.6.5
 
 **[English](./README.md)** | **简体中文** · **[官网](https://agentfuse.topkyo.dev/zh/)** · **[参与贡献](./CONTRIBUTING.md)** · **[安全策略](./SECURITY.md)**
 
@@ -23,20 +23,20 @@ $ afuse guard --max-delete 5 --auto-rollback -- sh -c 'rm -rf src/*'
 ## 10 秒快速安装（支持 macOS 12+ APFS · `arm64` 与 `x86_64`）
 
 ```bash
-# 方式 A（100% MIT 开源 CLI，免装 Rust）：下载 v0.6.4 双架构预编译包，校验后装入 ~/.local/bin
-cd "$(mktemp -d)" && curl -fsSL -O https://github.com/topkyo/agent-fuse/releases/download/v0.6.4/afuse-macos-universal.tar.gz -O https://github.com/topkyo/agent-fuse/releases/download/v0.6.4/SHA256SUMS.txt
+# 方式 A（100% MIT 开源 CLI，免装 Rust）：下载 v0.6.5 双架构预编译包，校验后装入 ~/.local/bin
+cd "$(mktemp -d)" && curl -fsSL -O https://github.com/topkyo/agent-fuse/releases/download/v0.6.5/afuse-macos-universal.tar.gz -O https://github.com/topkyo/agent-fuse/releases/download/v0.6.5/SHA256SUMS.txt
 shasum -a 256 -c SHA256SUMS.txt --ignore-missing   # 必须输出 "afuse-macos-universal.tar.gz: OK"
 mkdir -p ~/.local/bin && tar xzf afuse-macos-universal.tar.gz -C ~/.local/bin && ~/.local/bin/afuse --version
 # 或从源码编译（零外部 Rust 依赖库）：
 cargo install --git https://github.com/topkyo/agent-fuse.git
 
 # Agent Skill 安装（Claude Code 读取 ~/.claude/skills/；其他 Agent 可用通用路径 ~/.agents/skills/agent-fuse/）：
-# Claude Code 插件（在 Claude Code 内依次执行两条命令；已在 2.1.332 实测），把 SKILL.md 安装为 agent-fuse 技能：
+# Claude Code 插件（在 Claude Code 内依次执行两条命令；已在 2.1.332 实测）：仅安装 SKILL.md 软约束指引（不自动挂载钩子）：
 /plugin marketplace add topkyo/agent-fuse
 /plugin install agent-fuse@agent-fuse
 # 或手动复制文件：
 mkdir -p ~/.claude/skills/agent-fuse && curl -fsSL https://raw.githubusercontent.com/topkyo/agent-fuse/master/SKILL.md -o ~/.claude/skills/agent-fuse/SKILL.md
-# 可选自动快照钩子：`afuse hook zsh` 覆盖 Claude Code、Cursor、Codex、Gemini CLI、Aider；`afuse hook claude` 输出 PreToolUse 钩子
+# 主动命令前自动留档钩子（可选）：运行 `afuse hook claude` 获取 Claude Code PreToolUse 钩子，或 `afuse hook zsh` 覆盖 zsh 会话
 
 # 方式 B（AgentFuse Pro 原生桌面端 + 内嵌 afuse CLI，需 Homebrew 7+；最后一行在 Apple 公证前解除隔离）：
 brew tap topkyo/tap
@@ -54,7 +54,7 @@ xattr -cr /Applications/AgentFuse.app
 
 实测硬件基准：**2015 款 MacBook Pro（`Intel Core i5-5257U`，8 GB 内存，`macOS 12.7.6` APFS）**：
 
-| 对比维度 | `git stash -u` | Electron / IDE 内置检查点 | **`agent-fuse` (`afuse` v0.6.4)** |
+| 对比维度 | `git stash -u` | Electron / IDE 内置检查点 | **`agent-fuse` (`afuse` v0.6.5)** |
 | :--- | :--- | :--- | :--- |
 | 未追踪文件 + 脏工作区 + `.git` 索引 | 局部覆盖且争抢 `.git` 锁 | 仅限编辑器已打开文件且漏检 Bash 删除 | **全工作区 + `.git` 0 字节截断防护 + 单文件精准恢复（外部 `.noindex` 隔离保险库）** |
 | 142 文件：快照 / 删光后恢复 / 含安全备份的恢复 | `50–800 ms` | `200–2,000 ms` | **`13.4 ms` / `71.5 ms` / `203 ms`（P95 `18.5` / `86.6` / `220 ms`）** |
@@ -84,7 +84,7 @@ afuse diff latest
 afuse restore latest
 afuse restore latest -- src/auth.rs Cargo.toml
 
-# 4. 为任意自主 Agent 套上文件误删、磁盘暴涨与 .git 0 字节截断防护熔断器
+# 4. 为任意自主 Agent 套上文件误删、批量骤缩/覆写、磁盘暴涨与 .git 0 字节截断防护熔断器
 afuse guard --max-delete 15 --max-write-mb 256 --auto-rollback -- claude "重构鉴权模块"
 
 # 5. 清除恢复后残留的同 Inode 废纸篓副本（无完全磁盘访问权限时自动退休已清空的 ENOENT/ESTALE 项）
@@ -100,7 +100,7 @@ afuse doctor [--json] [<DIR>] # 检查 APFS 卷、clonefile(2) 与保险库权�
 afuse upgrade --check         # 仅在手动执行时查询 GitHub Releases 新版本；去掉 --check 执行原子替换升级
 ```
 
-自动创建的 `auto:*` 快照默认受环境变量 `AFUSE_MAX_AUTO_SNAPS`（默认 `50`，高频 `auto:hook:*` 钩子快照独立按 `20` 份环形回收，`auto:pre-restore` 恢复前安全备份按最近 `10` 份滚动保留，设为 `0` 可关闭主自动配额回收）保护，手动里程碑快照永久保留。所有子命令均支持 `--json` 确定性机器输出，配套 [`SKILL.md`](./SKILL.md) 供各类 AI 编程 Agent 在执行高危动作前自主调用。
+自动创建的 `auto:*` 快照默认受环境变量 `AFUSE_MAX_AUTO_SNAPS`（默认 `50`，高频 `auto:hook:*` 钩子快照独立按 `20` 份环形回收，`auto:pre-restore` 恢复前安全备份按最近 `10` 份滚动保留，设为 `0` 可关闭主自动配额回收）保护，手动里程碑快照永久保留。快照仅跳过构建/缓存目录（绝不跳过同名普通文件）：保留磁盘上仍在的 `node_modules/`、`.venv/`、`DerivedData/`，仅在同级存在 `Cargo.toml` 时跳过 Rust `target/`，仅在同级存在 `Package.swift` 时跳过 Swift `.build/`（非 Rust 项目的 `src/target/router.py` 等业务目录均完整快照并还原）。所有子命令均支持 `--json` 确定性机器输出；[`SKILL.md`](./SKILL.md)（含 `.claude-plugin`）提供软约束指引，主动命令前拦截请运行 `afuse hook claude`。
 
 ---
 
