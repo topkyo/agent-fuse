@@ -15,7 +15,7 @@ use std::time::SystemTime;
 
 pub(crate) const ORPHAN_MAX_AGE_SECS: u64 = 60;
 pub(crate) const MAX_PRE_RESTORE_SNAPS: usize = 10;
-const MAX_HETERO_BACKUPS: usize = 10;
+pub(crate) const MAX_HETERO_BACKUPS: usize = 10;
 
 pub(crate) fn is_primary_snapshot(m: &SnapshotMeta) -> bool {
     m.origin != SnapshotOrigin::BeforeRestore && m.label != "auto:pre-restore"
@@ -42,21 +42,7 @@ pub(crate) fn enforce_auto_snap_quota_unlocked(
     if !label.starts_with("auto:") {
         return Ok(());
     }
-    let max_keep = std::env::var("AFUSE_MAX_AUTO_SNAPS")
-        .ok()
-        .and_then(|v| v.trim().parse::<usize>().ok())
-        .unwrap_or(50);
-    if max_keep == 0 {
-        return Ok(());
-    }
-    for m in list_snapshots_unlocked(ws_vault)?
-        .into_iter()
-        .filter(|m| m.label.starts_with("auto:") && is_primary_snapshot(m) && !is_delete_pinned(m))
-        .skip(max_keep)
-    {
-        force_remove_all(&ws_vault.join("snapshots").join(&m.id))?;
-    }
-    Ok(())
+    crate::retention::enforce_primary_retention_unlocked(ws_vault)
 }
 
 pub(crate) fn snap_tree_fast_fp(ws_vault: &Path, meta: &SnapshotMeta) -> Option<String> {
@@ -120,7 +106,8 @@ pub(crate) fn dedup_and_calibrate_history_unlocked(ws_vault: &Path) -> Result<us
             || m.origin == SnapshotOrigin::RestoredFrom
             || m.label == "auto:pre-restore"
             || m.label == "auto:pro:pre-delete"
-            || m.retention_pin.as_deref() == Some(PIN_CONTAINS_DELETED);
+            || m.retention_pin.as_deref() == Some(PIN_CONTAINS_DELETED)
+            || m.user_pinned;
         if protected {
             prev_fp = None;
             continue;
@@ -172,7 +159,7 @@ pub(crate) fn cleanup_orphan_snapshots_unlocked(ws_vault: &Path, min_age_secs: u
     cleaned
 }
 
-fn prune_hetero_backups_unlocked(ws_vault: &Path, keep_max: usize) {
+pub(crate) fn prune_hetero_backups_unlocked(ws_vault: &Path, keep_max: usize) {
     let backup_root = ws_vault.join("hetero-backups");
     let Ok(rd) = fs::read_dir(&backup_root) else {
         return;
@@ -203,7 +190,8 @@ pub(crate) fn prune_unlocked(
     keep_latest: usize,
     label_prefix: Option<&str>,
     orphan_min_age_secs: u64,
-) -> Result<usize, AfuseError> {
+    all: bool,
+) -> Result<(usize, usize), AfuseError> {
     if let Some(pfx) = label_prefix {
         if pfx.trim().is_empty() {
             return Err(AfuseError::new(
@@ -213,7 +201,7 @@ pub(crate) fn prune_unlocked(
         }
     }
     let mut removed = cleanup_orphan_snapshots_unlocked(ws_vault, orphan_min_age_secs);
-    let hetero_keep = if keep_latest == 0 && label_prefix.is_none() {
+    let hetero_keep = if keep_latest == 0 && label_prefix.is_none() && all {
         0
     } else {
         MAX_HETERO_BACKUPS
@@ -222,81 +210,74 @@ pub(crate) fn prune_unlocked(
     if !(keep_latest == 0 && label_prefix.is_none()) {
         removed += dedup_and_calibrate_history_unlocked(ws_vault)?;
     }
-    let all = list_snapshots_unlocked(ws_vault)?;
-    match label_prefix {
-        Some(pfx) => {
-            let protect_special = keep_latest > 0 && pfx == "auto:";
-            for m in all
-                .into_iter()
-                .filter(|m| m.label.starts_with(pfx) && (!protect_special || !is_prune_protected(m)))
-                .skip(keep_latest)
-            {
-                let dir = ws_vault.join("snapshots").join(&m.id);
-                force_remove_all(&dir)?;
-                removed += 1;
-            }
+    let protect_special = keep_latest > 0 && label_prefix == Some("auto:");
+    let mut skipped = 0usize;
+    for m in list_snapshots_unlocked(ws_vault)?
+        .into_iter()
+        .filter(|m| label_prefix.map(|p| m.label.starts_with(p)).unwrap_or(true))
+        .filter(|m| !protect_special || !is_prune_protected(m))
+        .skip(keep_latest)
+    {
+        if !all && (m.origin == SnapshotOrigin::Manual || m.user_pinned) {
+            skipped += 1;
+            continue;
         }
-        None => {
-            for m in all.into_iter().skip(keep_latest) {
-                let dir = ws_vault.join("snapshots").join(&m.id);
-                force_remove_all(&dir)?;
-                removed += 1;
-            }
-        }
+        force_remove_all(&ws_vault.join("snapshots").join(&m.id))?;
+        removed += 1;
     }
-    Ok(removed)
+    Ok((removed, skipped))
 }
 
-pub fn parse_prune_args(args: &[String]) -> Result<(usize, Option<String>, bool), AfuseError> {
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PruneArgs {
+    pub keep: usize,
+    pub label_prefix: Option<String>,
+    pub json: bool,
+    pub all: bool,
+}
+
+pub fn parse_prune_args(args: &[String]) -> Result<PruneArgs, AfuseError> {
     let mut keep: Option<usize> = None;
-    let mut label_prefix: Option<String> = None;
-    let mut json = false;
+    let mut out = PruneArgs { keep: 0, label_prefix: None, json: false, all: false };
     let mut i = 0usize;
     while i < args.len() {
+        let next = args.get(i + 1);
         match args[i].as_str() {
             "--keep" => {
-                if i + 1 >= args.len() {
-                    return Err(AfuseError::new(ERR_EINVAL, "--keep requires a non-negative integer"));
-                }
-                let parsed = args[i + 1].parse::<usize>().map_err(|_| {
-                    AfuseError::new(
-                        ERR_EINVAL,
-                        format!("invalid --keep count '{}': expected non-negative integer", args[i + 1]),
-                    )
-                })?;
-                keep = Some(parsed);
+                let raw = next.ok_or_else(|| AfuseError::new(ERR_EINVAL, "--keep requires a non-negative integer"))?;
+                keep = Some(raw.parse::<usize>().map_err(|_| {
+                    AfuseError::new(ERR_EINVAL, format!("invalid --keep count '{}': expected non-negative integer", raw))
+                })?);
                 i += 2;
             }
             "--label-prefix" => {
-                if i + 1 >= args.len() {
-                    return Err(AfuseError::new(ERR_EINVAL, "--label-prefix requires a non-empty string"));
-                }
-                let pfx = args[i + 1].clone();
+                let pfx = next.ok_or_else(|| AfuseError::new(ERR_EINVAL, "--label-prefix requires a non-empty string"))?;
                 if pfx.trim().is_empty() {
                     return Err(AfuseError::new(ERR_EINVAL, "--label-prefix must not be empty"));
                 }
-                label_prefix = Some(pfx);
+                out.label_prefix = Some(pfx.clone());
                 i += 2;
             }
             "--json" => {
-                json = true;
+                out.json = true;
+                i += 1;
+            }
+            "--all" => {
+                out.all = true;
                 i += 1;
             }
             other => {
                 return Err(AfuseError::new(
                     ERR_EINVAL,
-                    format!("unknown prune option '{}': expected --keep <N> [--label-prefix <P>] [--json]", other),
+                    format!("unknown prune option '{}': expected --keep <N> [--label-prefix <P>] [--all] [--json]", other),
                 ));
             }
         }
     }
-    let keep_val = keep.ok_or_else(|| {
-        AfuseError::new(
-            ERR_EINVAL,
-            "prune requires explicit --keep <N> to prevent accidental snapshot deletion",
-        )
+    out.keep = keep.ok_or_else(|| {
+        AfuseError::new(ERR_EINVAL, "prune requires explicit --keep <N> to prevent accidental snapshot deletion")
     })?;
-    Ok((keep_val, label_prefix, json))
+    Ok(out)
 }
 
 pub fn prune_snapshots(workspace: &Path, keep_latest: usize) -> Result<usize, AfuseError> {
@@ -325,9 +306,19 @@ pub fn prune_snapshots_filtered_with_vault(
     keep_latest: usize,
     label_prefix: Option<&str>,
 ) -> Result<usize, AfuseError> {
+    prune_snapshots_opts_with_vault(workspace, vault_override, keep_latest, label_prefix, false).map(|r| r.0)
+}
+
+pub fn prune_snapshots_opts_with_vault(
+    workspace: &Path,
+    vault_override: Option<&Path>,
+    keep_latest: usize,
+    label_prefix: Option<&str>,
+    all: bool,
+) -> Result<(usize, usize), AfuseError> {
     let (_ws, ws_vault) = resolve_workspace_vault_recovery(workspace, vault_override)?;
     if !ws_vault.exists() {
-        return Ok(0);
+        return Ok((0, 0));
     }
     let guard = lock_vault(&ws_vault)?;
     let snaps_dir = ws_vault.join("snapshots");
@@ -336,17 +327,16 @@ pub fn prune_snapshots_filtered_with_vault(
             crate::relocate::atomic_retire_and_remove_vault(&ws_vault)?;
         }
         drop(guard);
-        return Ok(0);
+        return Ok((0, 0));
     }
-    let removed = prune_unlocked(&ws_vault, keep_latest, label_prefix, ORPHAN_MAX_AGE_SECS)?;
+    let (removed, skipped) = prune_unlocked(&ws_vault, keep_latest, label_prefix, ORPHAN_MAX_AGE_SECS, all)?;
     let has_remaining_dirs = fs::read_dir(&snaps_dir)
         .map(|rd| rd.flatten().any(|e| e.path().is_dir()))
         .unwrap_or(false);
-    let can_drop_vault = keep_latest == 0
-        && (label_prefix.map(|s| s.is_empty()).unwrap_or(true) || !has_remaining_dirs);
-    if can_drop_vault {
+    let whole_vault = label_prefix.is_none() && (all || skipped == 0);
+    if keep_latest == 0 && (whole_vault || !has_remaining_dirs) {
         crate::relocate::atomic_retire_and_remove_vault(&ws_vault)?;
     }
     drop(guard);
-    Ok(removed)
+    Ok((removed, skipped))
 }

@@ -132,7 +132,8 @@ impl Drop for ScopedDir {
             .unwrap()
             .file_type()
             .is_symlink());
-        assert_eq!(prune_snapshots_with_vault(&ws, Some(&vault), 0).unwrap(), 1);
+        assert_eq!(prune_snapshots_with_vault(&ws, Some(&vault), 0).unwrap(), 0);
+        assert_eq!(crate::prune_snapshots_opts_with_vault(&ws, Some(&vault), 0, None, true).unwrap(), (1, 0));
     }
 
     #[test]
@@ -174,7 +175,7 @@ impl Drop for ScopedDir {
         let orphan = ws_vault.join("snapshots").join("snap-orphan-incomplete");
         fs::create_dir_all(orphan.join("tree")).unwrap();
 
-        let removed = prune_unlocked(&ws_vault, 2, Some("auto:"), 0).unwrap();
+        let removed = prune_unlocked(&ws_vault, 2, Some("auto:"), 0, false).unwrap().0;
         assert_eq!(removed, 4); // 3 old auto: snapshots + 1 orphan without meta.kv
         let remaining = list_snapshots_unlocked(&ws_vault).unwrap();
         assert_eq!(remaining.len(), 3); // 1 manual + 2 latest auto:
@@ -254,7 +255,7 @@ impl Drop for ScopedDir {
         let s = |v: &[&str]| -> Vec<String> { v.iter().map(|x| x.to_string()).collect() };
         assert_eq!(
             parse_prune_args(&s(&["--keep", "5", "--label-prefix", "auto:hook:"])).unwrap(),
-            (5, Some("auto:hook:".to_string()), false)
+            crate::prune::PruneArgs { keep: 5, label_prefix: Some("auto:hook:".to_string()), json: false, all: false }
         );
         // B-3: typos, empty prefix, negative/non-integer keep, or missing --keep must fail with EINVAL
         for bad in [

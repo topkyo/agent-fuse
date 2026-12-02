@@ -1,4 +1,5 @@
 mod cli_cmds;
+mod cli_extra;
 mod cli_ops;
 mod cli_upgrade;
 
@@ -33,7 +34,12 @@ fn print_usage() {
                                                  Atomically migrate vault history after move/rename\n\
            purge-trash                           Purge stale restored copies remaining in Trash\n\
            doctor [--json] [<DIR>]               Print privacy-safe APFS & vault diagnostics\n\
-           prune --keep <N> [--label-prefix P]   Reclaim snapshots & stale incomplete directories\n\
+           pin <SNAP_ID|latest> [--off] [-m <NOTE>]\n\
+                                                 Pin a snapshot so retention and prune never delete it\n\
+           export [<SNAP_ID|latest>] --out <DEST>\n\
+                                                 Clone a snapshot to a new folder on the same APFS volume\n\
+           prune --keep <N> [--label-prefix P] [--all]\n\
+                                                 Reclaim snapshots (manual & pinned kept unless --all)\n\
            prune --orphans [--min-age-days D] [--dry-run]\n\
                                                  Scan or reclaim orphan vaults whose target is gone\n\
            upgrade [--check]                     On-demand release check or self-upgrade CLI binary\n",
@@ -308,7 +314,7 @@ fn main() {
         }
         if matches!(
             tok,
-            "-m" | "--label" | "--label-prefix" | "--keep" | "--min-age-days"
+            "-m" | "--label" | "--label-prefix" | "--keep" | "--min-age-days" | "--out" | "-o" | "--note"
                 | "--from" | "--to" | "--ino" | "--home" | "--cwd" | "--tool"
                 | "--max-delete" | "--max-write-mb" | "--poll-ms"
         ) {
@@ -351,6 +357,8 @@ fn main() {
         "restore" => cli_cmds::cmd_restore(&workspace, rest, json),
         "prune" if rest.iter().any(|a| a == "--orphans") => cmd_prune_orphans(rest, json),
         "prune" => cli_cmds::cmd_prune(&workspace, rest, json),
+        "pin" => cli_extra::cmd_pin(&workspace, rest, json),
+        "export" => cli_extra::cmd_export(&workspace, rest, json),
         "hook" => cli_ops::cmd_hook(workspace, rest, json),
         "guard" => cli_ops::cmd_guard(&workspace, rest, json),
         "doctor" => cli_ops::cmd_doctor(&workspace, explicit_workspace, rest, json),

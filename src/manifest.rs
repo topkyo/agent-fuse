@@ -1,4 +1,5 @@
 use crate::apfs::{chmod_nofollow, lstat_inode_mode, MAX_WALK_DEPTH};
+use crate::dataless::{is_dataless_meta, reject_dataless_file};
 use crate::error::{AfuseError, ERR_EINVAL, ERR_ENOENT};
 use crate::fs_guard::{clonefile_readable, TempPermGuard};
 pub(crate) use crate::meta::{read_verified_snap_meta, write_meta};
@@ -34,7 +35,6 @@ fn fast_entry_sig(path: &Path, meta: &fs::Metadata) -> Result<Option<String>, Af
             meta.mtime_nsec()
         )))
     } else {
-        // Safely skip FIFO pipes, sockets, and device nodes to prevent EINVAL/hangs
         Ok(None)
     }
 }
@@ -45,6 +45,7 @@ pub(crate) fn compute_fast_entries(target: &Path, kind: TargetKind) -> Result<(B
         if meta.file_type().is_symlink() || !meta.file_type().is_file() {
             return Err(AfuseError::new(ERR_EINVAL, "target is not a regular file"));
         }
+        reject_dataless_file(target, &meta)?;
         let name = target.file_name().ok_or_else(|| AfuseError::new(ERR_EINVAL, "missing file name"))?.to_string_lossy().into_owned();
         let mut map = BTreeMap::new();
         map.insert(name, fast_entry_sig(target, &meta)?.unwrap_or_default());
@@ -67,7 +68,7 @@ pub(crate) fn compute_fast_entries(target: &Path, kind: TargetKind) -> Result<(B
             let meta = fs::symlink_metadata(&p).map_err(|e| AfuseError::new(e.raw_os_error().unwrap_or(1), format!("symlink_metadata failed on {}: {}", p.display(), e)))?;
             let ft = meta.file_type();
             if is_ignored_entry(cur, &name, !ft.is_symlink() && ft.is_dir()) { continue; }
-            if !ft.is_file() && !ft.is_dir() && !ft.is_symlink() { continue; }
+            if (!ft.is_file() && !ft.is_dir() && !ft.is_symlink()) || is_dataless_meta(&meta) { continue; }
             if let Some(sig) = fast_entry_sig(&p, &meta)? { map.insert(rel, sig); }
             let child_in_git = in_git || name == ".git";
             if ft.is_dir() {
@@ -117,7 +118,7 @@ pub fn count_project_files(target: &Path, kind: TargetKind) -> u64 {
             if name == ".git" || is_always_ignored_name(&name) { continue; }
             let Ok(meta) = fs::symlink_metadata(item.path()) else { continue };
             let ft = meta.file_type();
-            if is_ignored_entry(cur, &name, !ft.is_symlink() && ft.is_dir()) { continue; }
+            if is_ignored_entry(cur, &name, !ft.is_symlink() && ft.is_dir()) || is_dataless_meta(&meta) { continue; }
             if ft.is_dir() {
                 walk_proj(&item.path(), depth + 1, count);
             } else if ft.is_file() || ft.is_symlink() {
@@ -168,6 +169,7 @@ pub fn compute_single_file_manifest(
     if meta.file_type().is_symlink() || !meta.file_type().is_file() {
         return Err(AfuseError::new(ERR_EINVAL, "target is not a regular file"));
     }
+    reject_dataless_file(file_path, &meta)?;
     let name = file_path
         .file_name()
         .ok_or_else(|| AfuseError::new(ERR_EINVAL, "missing file name"))?
@@ -258,7 +260,7 @@ pub fn compute_tree_manifest(
                 )
             })?;
             let ft = meta.file_type();
-            if is_ignored_entry(cur, &name, !ft.is_symlink() && ft.is_dir()) { continue; }
+            if is_ignored_entry(cur, &name, !ft.is_symlink() && ft.is_dir()) || is_dataless_meta(&meta) { continue; }
             let mode = meta.permissions().mode() & 0o777;
 
             if ft.is_dir() {
@@ -277,7 +279,6 @@ pub fn compute_tree_manifest(
                 let fhash = hash_file_streaming(&path)?;
                 map.insert(rel, format!("F:{:04o}:{}:{}", mode, meta.len(), fhash));
             }
-            // Skip FIFO pipes, sockets, and special devices safely
         }
         Ok(())
     }
@@ -324,7 +325,7 @@ fn collect_filtered_dirs(
             let ft = m.file_type();
             let mode = m.permissions().mode() & 0o777;
             if is_ignored_entry(dir, &name, !ft.is_symlink() && ft.is_dir()) { need = true; continue; }
-            if !ft.is_file() && !ft.is_dir() && !ft.is_symlink() { need = true; continue; }
+            if (!ft.is_file() && !ft.is_dir() && !ft.is_symlink()) || is_dataless_meta(&m) { need = true; continue; }
             if !ft.is_symlink()
                 && ((m.st_flags() & UF_IMMUTABLE) != 0
                     || (ft.is_file() && (mode & 0o400) == 0)
@@ -344,6 +345,7 @@ fn clone_filtered_inner(
     dst_dir: &Path,
     depth: usize,
     filtered: &std::collections::HashSet<PathBuf>,
+    skipped: &mut u64,
 ) -> Result<(), AfuseError> {
     if depth >= MAX_WALK_DEPTH {
         return Err(AfuseError::new(ERR_EINVAL, "directory nesting exceeded maximum depth limit"));
@@ -363,8 +365,10 @@ fn clone_filtered_inner(
         let ft = meta.file_type();
         if is_ignored_entry(src_dir, &name, !ft.is_symlink() && ft.is_dir()) { continue; }
         if !ft.is_file() && !ft.is_dir() && !ft.is_symlink() { continue; }
-        if ft.is_dir() && filtered.contains(&s_child) {
-            clone_filtered_inner(&s_child, &d_child, depth + 1, filtered)?;
+        if is_dataless_meta(&meta) {
+            *skipped = skipped.saturating_add(1);
+        } else if ft.is_dir() && filtered.contains(&s_child) {
+            clone_filtered_inner(&s_child, &d_child, depth + 1, filtered, skipped)?;
         } else {
             clonefile_readable(&s_child, &d_child)?;
         }
@@ -373,8 +377,10 @@ fn clone_filtered_inner(
     Ok(())
 }
 
-pub(crate) fn clone_filtered_tree(src_dir: &Path, dst_dir: &Path) -> Result<(), AfuseError> {
+pub(crate) fn clone_filtered_tree(src_dir: &Path, dst_dir: &Path) -> Result<u64, AfuseError> {
     let mut filtered = std::collections::HashSet::new();
     let _ = collect_filtered_dirs(src_dir, 0, &mut filtered);
-    clone_filtered_inner(src_dir, dst_dir, 0, &filtered)
+    let mut skipped = 0u64;
+    clone_filtered_inner(src_dir, dst_dir, 0, &filtered, &mut skipped)?;
+    Ok(skipped)
 }

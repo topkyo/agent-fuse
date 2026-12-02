@@ -2,6 +2,7 @@
 //! (e.g. `packages/web/node_modules`) across full and selective restores.
 
 use crate::apfs::{force_remove_all, force_unlock, MAX_WALK_DEPTH, TMP_SEQ};
+use crate::dataless::is_dataless_meta;
 use crate::error::{AfuseError, ERR_EINVAL};
 use crate::fs_guard::{prepare_ancestors_writable, UnlockedDirsGuard};
 use crate::unicode_norm::path_starts_with_casefold_nfd;
@@ -110,6 +111,39 @@ pub struct NestedIgnoredGuard {
     moved: Vec<PreservedSubtree>,
 }
 
+fn stage_preserved(
+    dir: &Path,
+    path: &Path,
+    rel: PathBuf,
+    stage_root: &Path,
+    stage_created: &mut bool,
+    guard: &mut UnlockedDirsGuard,
+    moved: &mut Vec<PreservedSubtree>,
+) -> Result<(), AfuseError> {
+    if !*stage_created {
+        fs::create_dir_all(stage_root)
+            .map_err(|e| AfuseError::new(e.raw_os_error().unwrap_or(1), e.to_string()))?;
+        *stage_created = true;
+    }
+    let item_name = format!("item-{}", moved.len());
+    let staged = stage_root.join(&item_name);
+    let mut mf = OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(stage_root.join(KEEP_MANIFEST_FILE))
+        .map_err(|e| AfuseError::new(e.raw_os_error().unwrap_or(1), e.to_string()))?;
+    writeln!(mf, "{}\t{}", item_name, escape_rel(&rel.to_string_lossy()))
+        .and_then(|_| mf.flush())
+        .map_err(|e| AfuseError::new(e.raw_os_error().unwrap_or(1), e.to_string()))?;
+    guard.unlock_if_needed(dir)?;
+    force_unlock(path);
+    fs::rename(path, &staged).map_err(|e| {
+        AfuseError::new(e.raw_os_error().unwrap_or(1), format!("preserve live entry: {}", e))
+    })?;
+    moved.push(PreservedSubtree { rel, staged });
+    Ok(())
+}
+
 #[allow(clippy::too_many_arguments)]
 fn collect_and_move_nested(
     dir: &Path,
@@ -122,10 +156,7 @@ fn collect_and_move_nested(
     moved: &mut Vec<PreservedSubtree>,
 ) -> Result<(), AfuseError> {
     if depth >= MAX_WALK_DEPTH {
-        return Err(AfuseError::new(
-            ERR_EINVAL,
-            "directory nesting exceeded maximum depth limit",
-        ));
+        return Err(AfuseError::new(ERR_EINVAL, "directory nesting exceeded maximum depth limit"));
     }
     let rd = match fs::read_dir(dir) {
         Ok(rd) => rd,
@@ -151,6 +182,13 @@ fn collect_and_move_nested(
         let Ok(meta) = fs::symlink_metadata(&path) else {
             continue;
         };
+        let rel = rel_prefix.join(&name);
+        if is_dataless_meta(&meta) {
+            if targets.map(|ts| rel_under_any_target(&rel, ts)).unwrap_or(true) {
+                stage_preserved(dir, &path, rel, stage_root, stage_created, guard, moved)?;
+            }
+            continue;
+        }
         if meta.file_type().is_symlink() || !meta.file_type().is_dir() {
             continue;
         }
@@ -158,37 +196,11 @@ fn collect_and_move_nested(
         if depth == 0 && ignored {
             continue;
         }
-        let rel = rel_prefix.join(&name);
         if depth >= 1 && ignored {
-            if let Some(ts) = targets {
-                if !rel_under_any_target(&rel, ts) {
-                    continue;
-                }
+            if targets.map(|ts| !rel_under_any_target(&rel, ts)).unwrap_or(false) {
+                continue;
             }
-            if !*stage_created {
-                fs::create_dir_all(stage_root)
-                    .map_err(|e| AfuseError::new(e.raw_os_error().unwrap_or(1), e.to_string()))?;
-                *stage_created = true;
-            }
-            let item_name = format!("item-{}", moved.len());
-            let staged = stage_root.join(&item_name);
-            let mut mf = OpenOptions::new()
-                .create(true)
-                .append(true)
-                .open(stage_root.join(KEEP_MANIFEST_FILE))
-                .map_err(|e| AfuseError::new(e.raw_os_error().unwrap_or(1), e.to_string()))?;
-            writeln!(mf, "{}\t{}", item_name, escape_rel(&rel.to_string_lossy()))
-                .and_then(|_| mf.flush())
-                .map_err(|e| AfuseError::new(e.raw_os_error().unwrap_or(1), e.to_string()))?;
-            guard.unlock_if_needed(dir)?;
-            force_unlock(&path);
-            fs::rename(&path, &staged).map_err(|e| {
-                AfuseError::new(
-                    e.raw_os_error().unwrap_or(1),
-                    format!("preserve ignored subtree: {}", e),
-                )
-            })?;
-            moved.push(PreservedSubtree { rel, staged });
+            stage_preserved(dir, &path, rel, stage_root, stage_created, guard, moved)?;
         } else {
             if let Some(ts) = targets {
                 if !rel_under_any_target(&rel, ts) && !rel_is_ancestor_of_any_target(&rel, ts) {

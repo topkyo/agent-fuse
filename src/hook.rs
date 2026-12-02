@@ -3,7 +3,6 @@ use crate::error::{AfuseError, ERR_EWOULDBLOCK};
 use crate::hook_json::{extract_bash_candidate_paths, is_supported_claude_tool};
 pub use crate::hook_json::{parse_claude_hook_json, ClaudeHookPayload};
 use crate::manifest::SnapshotMeta;
-use crate::prune::{prune_unlocked, ORPHAN_MAX_AGE_SECS};
 use crate::snapshot::create_snapshot_fast_dedup_unlocked;
 use crate::vault::{
     prepare_workspace_vault_with, resolve_workspace_vault_recovery, try_lock_vault,
@@ -242,7 +241,7 @@ pub fn execute_hook_auto_snap(
     if fs::write(&stamp_path, format!("{}\n", now_ms)).is_ok() {
         let _ = chmod_nofollow(&stamp_path, 0o600);
     }
-    let _ = prune_unlocked(&ws_vault, HOOK_MAX_AUTO_SNAPS, Some("auto:hook:"), ORPHAN_MAX_AGE_SECS);
+    let _ = crate::retention::enforce_hook_quota_unlocked(&ws_vault, HOOK_MAX_AUTO_SNAPS);
     Ok(Some(meta))
 }
 

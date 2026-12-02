@@ -15,18 +15,23 @@
 //! - `restore` / `restore_tree` / `restore_keep` / `restore_fast`: Atomic root-Inode-preserving full/selective restore, crash-safe ignored-subtree preservation & append-only head progression.
 //! - `trash` / `trash_ledger`: Monotonic `known_inodes.tsv` ledger & Darwin `fsgetpath` exact `(fsid, ino)` Trash cleanup with TCC fallback.
 //! - `relocate` / `vault_gc`: Same-volume `fsgetpath` target locate, atomic `O(1)` vault relocation & orphan vault GC.
-//! - `prune`: Orphan staging cleanup, `auto:*` rolling quota GC & label-filtered pruning.
+//! - `prune` / `retention`: Orphan staging cleanup, label-filtered pruning that spares manual & pinned snapshots unless `--all`,
+//!   GFS hot-30 + 7 daily + 8 weekly auto-snapshot retention (hot-only under 4 GiB free) & user pin/note API.
+//! - `dataless`: iCloud `SF_DATALESS` placeholder detection; snapshots skip and count them, restore keeps them in place.
+//! - `export`: Same-APFS-volume `clonefile` export of a snapshot to a new folder outside the guarded workspace.
 //! - `hook_json` / `hook_config` / `hook`: Opt-in zsh preexec & Claude Code PreToolUse auto-snap.
 //! - `guard` / `guard_probe`: Isolated process-group fuse tripping on runaway deletes, renames, write spikes or truncation spikes.
 //! - `doctor`: Privacy-safe offline APFS & vault health diagnostics.
 //! - `upgrade_json` / `upgrade_verify` / `upgrade_tar` / `upgrade`: Opt-in release check, tar preflight & SHA-256 verified self-upgrade.
-//! - `cli_cmds` / `cli_ops` / `cli_upgrade`: CLI subcommand dispatch & structured `--json` formatting.
+//! - `cli_cmds` / `cli_extra` / `cli_ops` / `cli_upgrade`: CLI subcommand dispatch & structured `--json` formatting.
 
 pub mod apfs;
 pub mod diff;
 pub mod diff_rename;
 pub mod doctor;
 pub mod error;
+pub mod export;
+pub mod dataless;
 pub(crate) mod fs_guard;
 pub mod guard;
 mod guard_probe;
@@ -36,6 +41,7 @@ pub mod hook_json;
 pub mod manifest;
 mod meta;
 pub mod prune;
+pub mod retention;
 pub mod relocate;
 pub mod restore;
 pub(crate) mod restore_fast;
@@ -78,7 +84,11 @@ pub use manifest::{
     sanitize_terminal_text, SnapshotMeta, SnapshotOrigin,
 };
 pub use meta::PIN_CONTAINS_DELETED;
+pub use dataless::{count_dataless_files, is_dataless_meta, SF_DATALESS};
+pub use export::{export_snapshot_with_vault, ExportReport};
+pub use retention::pin_snapshot_with_vault;
 pub use prune::{
+    prune_snapshots_opts_with_vault, PruneArgs,
     parse_prune_args, prune_snapshots, prune_snapshots_filtered,
     prune_snapshots_filtered_with_vault, prune_snapshots_with_vault,
 };
@@ -128,6 +138,8 @@ mod tests_phase2;
 mod tests_relocate;
 #[cfg(test)]
 mod tests_restore;
+#[cfg(test)]
+mod tests_retention_export;
 #[cfg(test)]
 mod tests_rolling;
 #[cfg(test)]

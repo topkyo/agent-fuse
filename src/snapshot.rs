@@ -260,7 +260,10 @@ pub(crate) fn create_snapshot_unlocked_full(
     let target_kind = if ws.is_file() { TargetKind::SingleFile } else { TargetKind::Directory };
 
     let t0 = Instant::now();
+    let mut dataless_skipped = 0u64;
     if target_kind == TargetKind::SingleFile {
+        let ws_meta = fs::symlink_metadata(ws).map_err(|e| AfuseError::new(e.raw_os_error().unwrap_or(ERR_ENOENT), e.to_string()))?;
+        crate::dataless::reject_dataless_file(ws, &ws_meta)?;
         fs::create_dir_all(&tree_dir)
             .map_err(|e| AfuseError::new(e.raw_os_error().unwrap_or(1), e.to_string()))?;
         let fname = ws
@@ -268,7 +271,7 @@ pub(crate) fn create_snapshot_unlocked_full(
             .ok_or_else(|| AfuseError::new(ERR_EINVAL, "missing single-file name"))?;
         clonefile_readable(ws, &tree_dir.join(fname))?;
     } else {
-        clone_filtered_tree(ws, &tree_dir)?;
+        dataless_skipped = clone_filtered_tree(ws, &tree_dir)?;
     }
     let clone_elapsed_us = t0.elapsed().as_micros();
 
@@ -327,6 +330,9 @@ pub(crate) fn create_snapshot_unlocked_full(
         origin,
         retention_pin: None,
         restored_from_id,
+        user_pinned: false,
+        note: None,
+        dataless_skipped,
     };
     write_meta(&snap_dir.join("meta.kv"), &meta)?;
     snap_cleanup.defuse();

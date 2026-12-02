@@ -1,4 +1,4 @@
-# ⚡️ `agent-fuse` (`afuse`) v0.6.5
+# ⚡️ `agent-fuse` (`afuse`) v0.6.6
 
 **English** | **[简体中文](./README.zh-CN.md)** · **[Website](https://agentfuse.topkyo.dev/)** · **[Contributing](./CONTRIBUTING.md)** · **[Security](./SECURITY.md)**
 
@@ -54,16 +54,16 @@ xattr -cr /Applications/AgentFuse.app
 
 Measured on a **2015 MacBook Pro (`Intel Core i5-5257U`, 8 GB RAM, `macOS 12.7.6` APFS)**:
 
-| Dimension | `git stash -u` | Electron / IDE Checkpoints | **`agent-fuse` (`afuse` v0.6.5)** |
+| Dimension | `git stash -u` | Electron / IDE Checkpoints | **`agent-fuse` (`afuse` v0.6.6)** |
 | :--- | :--- | :--- | :--- |
 | Untracked + dirty files + `.git` guard | Partial / touches `.git` lock | Open IDE buffers only | **Full workspace tree + `.git` 0-byte truncation guard + selective path restore (external `.noindex` vault)** |
 | 142-file snap / restore after `rm -rf` / restore with safety backup | `50–800 ms` | `200–2,000 ms` | **`13.4 ms` / `71.5 ms` / `203 ms` (P95 `18.5` / `86.6` / `220 ms`)** |
 | 1,000 files, same three steps | N/A | N/A | **`87.5 ms` / `442 ms` / `1.14 s`** |
 | 10,000 files, same three steps | N/A | N/A | **`384 ms` / `2.84 s` / `5.64 s`** |
-| Disk allocation at snapshot time (`t=0`) | Object copy | Duplicate copies | **`0 Bytes` CoW (`clonefile(2)`) + Auto-GC cap (`AFUSE_MAX_AUTO_SNAPS=50`)** |
+| Disk allocation at snapshot time (`t=0`) | Object copy | Duplicate copies | **`0 Bytes` CoW (`clonefile(2)`) + 8-week tiered auto-retention (newest `30` + daily + weekly)** |
 | Preserves active shell `cwd` root Inode | Yes | Yes | **Yes (`renamex_np` atomic entry swap)** |
 | Kills runaway subshell & grandchild trees | No | No | **`SIGSTOP` -> `SIGKILL -pgid` full process-group reap + auto-rollback** |
-| Binary / DMG size & peak RAM | N/A | `500 MB+` Electron | **`< 900 KiB` stripped CLI (`2.00 MiB` 1k-file RSS · `1.38 MiB` 64 MiB-file RSS) · `< 5 MiB` Universal DMG (`~2.6 MiB` single-arch)** |
+| Binary / DMG size & peak RAM | N/A | `500 MB+` Electron | **`< 950 KiB` stripped CLI (`2.00 MiB` 1k-file RSS · `1.38 MiB` 64 MiB-file RSS) · `< 5 MiB` Universal DMG (`~2.7 MiB` single-arch)** |
 
 CLI timer (`--json` `elapsed_us`), median of 20 runs after 1 warm-up, measured 2026-12-02 with `afuse 0.6.4` on the machine above while other work was running (load average about 3.5). Snapshot history grows during the run. "Restore after `rm -rf`" restores a tree whose files were all deleted; "with safety backup" restores a partly damaged tree (5% deleted, 1 file overwritten), which first saves the current state as an `auto:pre-restore` snapshot. End-to-end wall clock, including process start and exit, is about 2× these numbers.
 
@@ -100,17 +100,18 @@ afuse doctor [--json] [<DIR>] # Privacy-safe APFS, clonefile(2), and vault diagn
 afuse upgrade --check         # Query GitHub Releases ONLY when explicitly invoked; pass without --check to update
 ```
 
-Automatic `auto:*` checkpoints enforce a rolling ring cap via `AFUSE_MAX_AUTO_SNAPS` (default `50`, with high-frequency `auto:hook:*` snapshots capped independently at `20` and `auto:pre-restore` safety backups rolling-capped at `10`; set `0` to disable primary auto-GC), while manual user milestones stay untouched. Snapshots skip only build/cache directories (never regular files with those names): existing on-disk `node_modules/`, `.venv/`, `DerivedData/`, Rust `target/` only when a sibling `Cargo.toml` exists, and Swift `.build/` only when a sibling `Package.swift` exists (so non-Rust `target/` folders such as `src/target/router.py` are snapshotted and restored). All commands support `--json` for deterministic multi-agent orchestration, and [`SKILL.md`](./SKILL.md) (including `.claude-plugin`) provides soft agent guidance while `afuse hook claude` enables active pre-command auto-snapshots.
+Automatic `auto:*` checkpoints use tiered retention: the newest `30`, plus one per day for the last `7` days and one per week for the last `8` weeks (only the newest `30` when the vault disk has under `4 GiB` free). High-frequency `auto:hook:*` snapshots keep the newest `20` plus those daily/weekly anchors, and `auto:pre-restore` safety backups roll at `10`. Set `AFUSE_MAX_AUTO_SNAPS=N` for a fixed cap (`0` disables primary auto-GC). Manual milestones and snapshots pinned with `afuse pin <id> [-m <note>]` are never auto-removed, and `afuse prune` skips them unless you add `--all`. `afuse export <id> --out <dir>` clones any snapshot into an independent folder on the same APFS volume, and iCloud files that are not downloaded to this Mac are skipped and counted instead of being forced to download. Snapshots skip only build/cache directories (never regular files with those names): existing on-disk `node_modules/`, `.venv/`, `DerivedData/`, Rust `target/` only when a sibling `Cargo.toml` exists, and Swift `.build/` only when a sibling `Package.swift` exists (so non-Rust `target/` folders such as `src/target/router.py` are snapshotted and restored). All commands support `--json` for deterministic multi-agent orchestration, and [`SKILL.md`](./SKILL.md) (including `.claude-plugin`) provides soft agent guidance while `afuse hook claude` enables active pre-command auto-snapshots.
 
 ---
 
 <a id="agentfuse-pro"></a>
 ## **AgentFuse Pro** Native Menu Bar & Control Window App (`$19` One-Time)
 
-Prefer a zero-friction native macOS desktop shield (pure AppKit + QuartzCore + CoreGraphics Swift, `< 400` LOC per module, `< 1.2 MiB` stripped GUI shell, `< 5 MiB` Universal DMG / `~2.6 MiB` single-arch, `< 90 ms` cold start, `< 0.3%` CPU (`5.36 ms` / 2s) across a 2-repo idle window)?
+Prefer a zero-friction native macOS desktop shield (pure AppKit + QuartzCore + CoreGraphics Swift, `< 400` LOC per module, `< 1.4 MiB` stripped GUI shell, `< 5 MiB` Universal DMG / `~2.7 MiB` single-arch, `< 90 ms` cold start, `< 0.3%` CPU (`5.36 ms` / 2s) across a 2-repo idle window)?
 
 - **Native Menu Bar & `500×410` -> `720×440` Timeline Drawer (`⌘Y`)**: Drop any plain folder (no `.git` needed) or single file, press `⌘Y` (or click Timeline) to smoothly expand the `720×440` graphical vertical timeline drawer + `RestorePlan` action preview with inline per-file `[Restore]` / `[Remove]` controls, try the **5-Second Safe Demo** under Help & Diagnostics, and switch `English / 简体中文` live.
 - **Continuous Background Guard + Trash TCC Auto-Convergence**: Watches unlimited targets concurrently (200-target local responsiveness guardrail, including sub-items inside `~/Desktop`, `~/Documents`, and `~/Downloads`) with sibling isolation, Move/Rename auto-follow, top-level **Open at Login** toggle, and exact-inode `~/.Trash` duplicate cleanup that automatically retires `ENOENT`/`ESTALE` emptied entries even without Full Disk Access (plus a one-click **Dismiss Trash Reminder** action).
+- **v0.6.6 Milestones, Copies & Safe Unbind**: Right-click any Timeline snapshot to **Pin Milestone**, **Edit Note…**, or **Export Copy…** (an independent same-disk folder), press `⇧⌘S` for a **Named Snapshot**, and choose **Keep Snapshots** when you stop protecting a target so adding the same folder back later resumes its full history. Automatic snapshots thin out by an 8-week tiered schedule, and an orange banner tells you when iCloud-only files were skipped because they are not downloaded to this Mac.
 - **Privacy-Safe APFS Recovery Receipt (`1200×630` PNG) & Offline Support Routing**: Shows an instant rescue overlay with timing and Merkle verification status (never touches your clipboard automatically), plus an offline **Report Issue & Support…** dialog under Help & Diagnostics that separates public GitHub Issues (auto-copying privacy-safe `afuse doctor` output) from private order/refund email (`support@topkyo.dev`).
 - **Verified In-App Updates & Perpetual `$19` License**: Free Edition protects `1` target forever; Pro (`$19` USD one-time via Creem.io, supporting Cards, Apple Pay, Google Pay, and Company Tax Invoice) unlocks unlimited concurrent targets (200-target local guardrail) across `3` Macs offline (`100%` local, key emailed by `license@topkyo.dev` within 1 minute, optional GitHub `.dmg` updates verified by SHA-256 + code signature, 14-day refund). Visit [agentfuse.topkyo.dev](https://agentfuse.topkyo.dev/) or [Download Universal DMG](https://github.com/topkyo/agent-fuse/releases/latest). For private order, key, or refund support, email `support@topkyo.dev`.
 
@@ -141,6 +142,6 @@ Prefer a zero-friction native macOS desktop shield (pure AppKit + QuartzCore + C
 4. **Why do manual `.dmg` drags trigger a macOS Gatekeeper warning?**
    Early v0.6.x releases prior to Apple Developer ID notarization use ad-hoc signatures. Install with `brew tap topkyo/tap && brew trust topkyo/tap && brew install --cask agent-fuse && xattr -dr com.apple.quarantine /Applications/AgentFuse.app`, or run `xattr -cr /Applications/AgentFuse.app` once after manual copy.
 5. **Does `afuse` phone home for update checks or fill up my disk with automatic snapshots?**
-   Neither. Startup and background watching perform `0` network requests (`afuse upgrade --check` runs strictly on manual demand). Automatic `auto:*` snapshots self-prune beyond `AFUSE_MAX_AUTO_SNAPS` (default `50`), `auto:pre-restore` backups roll at `10`, and manual snapshots stay preserved until explicitly pruned.
+   Neither. Startup and background watching perform `0` network requests (`afuse upgrade --check` runs strictly on manual demand). Automatic `auto:*` snapshots thin out by tiered retention (newest `30` + daily for `7` days + weekly for `8` weeks), `auto:pre-restore` backups roll at `10`, and manual or pinned snapshots stay until you run `afuse prune --all`.
 6. **What is the difference between the Free Edition and `$19` AgentFuse Pro?**
    The `afuse` CLI is MIT `$0`. The desktop app watches `1` target (any plain folder or single file) forever on the Free Edition with zero countdown timers and full `⌘Y` Timeline Drawer + per-file restore access. AgentFuse Pro (`$19` USD one-time via Creem.io, supporting Cards, Apple Pay, Google Pay, and Company Tax Invoice) unlocks unlimited concurrent targets (200-target local responsiveness guardrail) across up to `3` Macs with an offline `Ed25519` license key auto-emailed by `license@topkyo.dev` within 1 minute (check Spam/Junk if delayed). For private order, key, or 14-day refund support, email `support@topkyo.dev`. Visit [agentfuse.topkyo.dev](https://agentfuse.topkyo.dev/), download on [GitHub Releases](https://github.com/topkyo/agent-fuse/releases/latest), or read [`llms.txt`](./llms.txt).

@@ -201,7 +201,7 @@ fn dedup_adjacent_auto_snaps_and_calibrate_legacy_meta() {
         fs::write(&mp, filtered.join("\n") + "\n").unwrap();
     }
 
-    let removed = prune_unlocked(&ws_vault, 10, Some("auto:"), 0).unwrap();
+    let removed = prune_unlocked(&ws_vault, 10, Some("auto:"), 0, false).unwrap().0;
     assert_eq!(removed, 2);
     let rem = list_snapshots_unlocked(&ws_vault).unwrap();
     assert_eq!(rem.len(), 1);
@@ -226,7 +226,7 @@ fn dedup_adjacent_auto_snaps_and_calibrate_legacy_meta() {
         })
         .collect();
     fs::write(&sf_mp, sf_legacy.join("\n") + "\n").unwrap();
-    let _ = prune_unlocked(&sf_vault, 10, Some("auto:"), 0).unwrap();
+    let _ = prune_unlocked(&sf_vault, 10, Some("auto:"), 0, false).unwrap();
     let sf_rem = list_snapshots_unlocked(&sf_vault).unwrap();
     assert_eq!(sf_rem[0].project_files, 1);
     assert!(sf_rem[0].tree_sha256.starts_with("fast:"));

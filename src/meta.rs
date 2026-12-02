@@ -93,6 +93,9 @@ pub struct SnapshotMeta {
     pub origin: SnapshotOrigin,
     pub retention_pin: Option<String>,
     pub restored_from_id: Option<String>,
+    pub user_pinned: bool,
+    pub note: Option<String>,
+    pub dataless_skipped: u64,
 }
 
 fn sanitize_meta_value(s: &str) -> String {
@@ -100,7 +103,6 @@ fn sanitize_meta_value(s: &str) -> String {
     for ch in s.chars() {
         match ch {
             '\n' | '\r' | '\t' => out.push(' '),
-            '\\' => out.push_str("\\\\"),
             c if (c as u32) < 0x20 || c as u32 == 0x7f => {}
             c => out.push(c),
         }
@@ -204,13 +206,17 @@ pub(crate) fn write_meta(meta_path: &Path, m: &SnapshotMeta) -> Result<(), Afuse
             content.push('\n');
         }
     }
-    if let Some(ref rf) = m.restored_from_id {
-        let safe_rf = sanitize_meta_value(rf).replace('=', "_");
-        if !safe_rf.is_empty() {
-            content.push_str("restored_from_id=");
-            content.push_str(&safe_rf);
-            content.push('\n');
+    for (key, val) in [("restored_from_id", &m.restored_from_id), ("note", &m.note)] {
+        let safe = val.as_deref().map(|v| sanitize_meta_value(v).replace('=', "_")).unwrap_or_default();
+        if !safe.is_empty() {
+            content.push_str(&format!("{}={}\n", key, safe));
         }
+    }
+    if m.user_pinned {
+        content.push_str("user_pinned=1\n");
+    }
+    if m.dataless_skipped > 0 {
+        content.push_str(&format!("dataless_skipped={}\n", m.dataless_skipped));
     }
     let parent = meta_path
         .parent()
@@ -319,6 +325,9 @@ impl SnapshotMeta {
             origin,
             retention_pin: kv.get("retention_pin").filter(|s| !s.is_empty()).cloned(),
             restored_from_id: kv.get("restored_from_id").filter(|s| !s.is_empty()).cloned(),
+            user_pinned: kv.get("user_pinned").map(|v| v == "1").unwrap_or(false),
+            note: kv.get("note").filter(|s| !s.is_empty()).cloned(),
+            dataless_skipped: kv.get("dataless_skipped").and_then(|v| v.parse().ok()).unwrap_or(0),
         };
         if !is_valid_snapshot_id(&meta.id) || meta.tree_sha256.is_empty() || meta.created_ms == 0 {
             return Err(AfuseError::new(ERR_EINVAL, "corrupted snapshot meta.kv"));

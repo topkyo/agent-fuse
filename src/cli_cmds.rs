@@ -1,7 +1,7 @@
 use agent_fuse::{
     create_snapshot, create_snapshot_fast_dedup, create_snapshot_if_changed,
     create_snapshot_rolling, diff_snapshot, diff_snapshot_fast, json_escape, list_snapshots,
-    parse_prune_args, prune_snapshots_filtered, restore_snapshot, restore_snapshot_fast,
+    restore_snapshot, restore_snapshot_fast,
     restore_snapshot_paths, sanitize_terminal_text, short_hash, validate_workspace_binding,
     AfuseError, RestoreReport,
 };
@@ -15,7 +15,7 @@ fn subcmd_usage(sub: &str) -> &'static str {
         "diff" => "USAGE: afuse [--workspace <DIR>] [--json] diff [<SNAP_ID|latest>] [--fast]",
         "restore" => "USAGE: afuse [--workspace <DIR>] [--json] restore [<SNAP_ID|latest>] [--fast] [--no-backup] [-- <REL_PATH>...]",
         "validate" => "USAGE: afuse [--json] validate [<DIR>]",
-        "prune" => "USAGE: afuse [--workspace <DIR>] [--json] prune (--keep <N> [--label-prefix <P>] | --orphans [--min-age-days <D>] [--dry-run])",
+        "prune" => "USAGE: afuse [--workspace <DIR>] [--json] prune (--keep <N> [--label-prefix <P>] [--all] | --orphans [--min-age-days <D>] [--dry-run])",
         _ => "USAGE: afuse [--workspace <DIR>] [--json] <SUBCOMMAND> [OPTIONS]",
     }
 }
@@ -163,9 +163,10 @@ pub(crate) fn cmd_snap(workspace: &Path, rest: &[String], mut json: bool) {
             .map(|r| format!(",\"skipped\":true,\"reason\":\"{}\"", json_escape(r)))
             .unwrap_or_default();
         println!(
-            "{{\"ok\":true,\"id\":\"{}\",\"label\":\"{}\",\"deduplicated\":{},\"created_ms\":{},\"root_inode\":{},\"file_count\":{},\"project_files\":{},\"logical_bytes\":{},\"tree_sha256\":\"{}\",\"elapsed_us\":{}{}}}",
+            "{{\"ok\":true,\"id\":\"{}\",\"label\":\"{}\",\"deduplicated\":{},\"created_ms\":{},\"root_inode\":{},\"file_count\":{},\"project_files\":{},\"logical_bytes\":{},\"tree_sha256\":\"{}\",\"elapsed_us\":{},\"user_pinned\":{},\"note\":{},\"dataless_skipped\":{}{}}}",
             json_escape(&m.id), json_escape(&m.label), dedup, m.created_ms,
-            m.root_inode, m.file_count, m.project_files, m.logical_bytes, json_escape(&m.tree_sha256), m.elapsed_us, extra
+            m.root_inode, m.file_count, m.project_files, m.logical_bytes, json_escape(&m.tree_sha256), m.elapsed_us,
+            m.user_pinned, m.note.as_ref().map(|s| format!("\"{}\"", json_escape(s))).unwrap_or_else(|| "null".into()), m.dataless_skipped, extra
         );
     } else if skipped {
         println!("SNAP {} (SKIPPED · {}) | files={} | sha256={}..", sanitize_terminal_text(&m.id), reason.unwrap_or("skipped"), m.file_count, short_hash(&m.tree_sha256, 12));
@@ -231,9 +232,9 @@ pub(crate) fn cmd_list(workspace: &Path, rest: &[String], mut json: bool) {
                     .map(|m| {
                         let fmt_opt = |o: &Option<String>| o.as_ref().map(|s| format!("\"{}\"", json_escape(s))).unwrap_or_else(|| "null".to_string());
                         format!(
-                            "{{\"id\":\"{}\",\"label\":\"{}\",\"origin\":\"{}\",\"retention_pin\":{},\"restored_from_id\":{},\"created_ms\":{},\"file_count\":{},\"project_files\":{},\"logical_bytes\":{},\"tree_sha256\":\"{}\",\"elapsed_us\":{},\"summary\":{}}}",
+                            "{{\"id\":\"{}\",\"label\":\"{}\",\"origin\":\"{}\",\"retention_pin\":{},\"restored_from_id\":{},\"user_pinned\":{},\"note\":{},\"dataless_skipped\":{},\"created_ms\":{},\"file_count\":{},\"project_files\":{},\"logical_bytes\":{},\"tree_sha256\":\"{}\",\"elapsed_us\":{},\"summary\":{}}}",
                             json_escape(&m.id), json_escape(&m.label), m.origin.as_str(),
-                            fmt_opt(&m.retention_pin), fmt_opt(&m.restored_from_id),
+                            fmt_opt(&m.retention_pin), fmt_opt(&m.restored_from_id), m.user_pinned, fmt_opt(&m.note), m.dataless_skipped,
                             m.created_ms, m.file_count, m.project_files, m.logical_bytes,
                             json_escape(&m.tree_sha256), m.elapsed_us, fmt_opt(&m.summary)
                         )
@@ -368,25 +369,5 @@ pub(crate) fn cmd_prune(workspace: &Path, rest: &[String], mut json: bool) {
             continue;
         }
     }
-    let (keep, label_prefix, parsed_json) = match parse_prune_args(rest) {
-        Ok(v) => v,
-        Err(e) => crate::emit_error(json, &e),
-    };
-    if parsed_json {
-        json = true;
-    }
-    match prune_snapshots_filtered(workspace, keep, label_prefix.as_deref()) {
-        Ok(removed) => {
-            if json {
-                let pfx = label_prefix
-                    .as_ref()
-                    .map(|s| format!("\"{}\"", json_escape(s)))
-                    .unwrap_or_else(|| "null".to_string());
-                println!("{{\"ok\":true,\"removed\":{},\"kept\":{},\"label_prefix\":{}}}", removed, keep, pfx);
-            } else {
-                println!("Pruned {} snapshot(s) (kept={})", removed, keep);
-            }
-        }
-        Err(e) => crate::emit_error(json, &e),
-    }
+    crate::cli_extra::run_prune(workspace, rest, json);
 }

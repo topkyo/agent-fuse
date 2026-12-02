@@ -8,7 +8,7 @@ description: >-
   while the shell's root directory inode stays intact.
 ---
 
-# Agent-Fuse (`afuse` v0.6.5) · Workspace Undo for Coding Agents
+# Agent-Fuse (`afuse` v0.6.6) · Workspace Undo for Coding Agents
 
 `afuse` clones the workspace (uncommitted edits, untracked files, `.git`) into a same-volume vault at `~/.agent-fuse/vault.noindex` with `clonefile(2)`, so a snapshot costs 0 bytes until files diverge. Pass `--json` on every call and parse the output.
 
@@ -38,7 +38,7 @@ done
 "$AFUSE" --workspace "$PWD" --json snap --fast -m "auto:agent:<step>"
 ```
 
-`--fast` records file metadata without hashing contents. Labels that start with `auto:` roll within `AFUSE_MAX_AUTO_SNAPS` (default `50`): the oldest automatic snapshots are dropped, and manual labels are kept.
+`--fast` records file metadata without hashing contents. Labels that start with `auto:` are thinned automatically: the newest `30` stay, plus one per day for `7` days and one per week for `8` weeks (only the newest `30` when the disk has under `4 GiB` free; set `AFUSE_MAX_AUTO_SNAPS=N` for a fixed cap). Manual labels and snapshots pinned with `afuse pin <id>` are never removed by retention, and `afuse prune` skips them unless `--all` is passed.
 
 ## Step 3 · Diff First, Then Restore Only Named Paths
 

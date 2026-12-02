@@ -347,8 +347,41 @@ snaps = json.load(sys.stdin)["snapshots"]
 auto_n = sum(1 for s in snaps if s["label"].startswith("auto:") and s["label"] != "auto:pre-restore")
 assert auto_n == 2, f"expected 2 auto snaps after GC, got {auto_n}"
 assert any(s["label"] == "manual-keep" for s in snaps), "manual-keep vanished"
+assert all("user_pinned" in s and "note" in s and "dataless_skipped" in s for s in snaps), "v0.6.6 list fields missing"
 '
-AFUSE_VAULT_DIR="$SEL_VAULT" "$BIN_PATH" --workspace "$SEL_WS" --json prune --keep 0 >/dev/null
+AFUSE_VAULT_DIR="$SEL_VAULT" "$BIN_PATH" --workspace "$SEL_WS" --json pin latest -m "release candidate" | python3 -c '
+import json, sys
+d = json.load(sys.stdin)
+assert d["ok"] and d["user_pinned"] is True and d["note"] == "release candidate", d
+'
+AFUSE_VAULT_DIR="$SEL_VAULT" "$BIN_PATH" --workspace "$SEL_WS" --json export latest --out "$TMP_SANDBOX/sel-export" | python3 -c '
+import json, sys
+d = json.load(sys.stdin)
+assert d["ok"] and d["file_count"] >= 1, d
+'
+[ "$(cat "$TMP_SANDBOX/sel-export/src/keep.rs")" = "auto-4" ] || { echo "FAIL: export content mismatch" >&2; exit 1; }
+if AFUSE_VAULT_DIR="$SEL_VAULT" "$BIN_PATH" --workspace "$SEL_WS" --json export latest --out "$TMP_SANDBOX/sel-export" >/dev/null 2>&1; then
+  echo "FAIL: export overwrote an existing destination" >&2
+  exit 1
+fi
+if AFUSE_VAULT_DIR="$SEL_VAULT" "$BIN_PATH" --workspace "$SEL_WS" --json export latest --out "$SEL_WS/inside" >/dev/null 2>&1; then
+  echo "FAIL: export accepted a destination inside the workspace" >&2
+  exit 1
+fi
+AFUSE_VAULT_DIR="$SEL_VAULT" "$BIN_PATH" --workspace "$SEL_WS" --json prune --keep 0 | python3 -c '
+import json, sys
+d = json.load(sys.stdin)
+assert d["ok"] and d["skipped_protected"] >= 2, d
+'
+AFUSE_VAULT_DIR="$SEL_VAULT" "$BIN_PATH" --workspace "$SEL_WS" --json list | grep -q '"manual-keep"' || {
+  echo "FAIL: prune without --all deleted a manual snapshot" >&2
+  exit 1
+}
+AFUSE_VAULT_DIR="$SEL_VAULT" "$BIN_PATH" --workspace "$SEL_WS" --json prune --keep 0 --all | python3 -c '
+import json, sys
+d = json.load(sys.stdin)
+assert d["ok"] and d["removed"] >= 2 and d["skipped_protected"] == 0, d
+'
 
 # Deep-audit regressions: (1) corrupted meta.kv list/diff safety; (2) snap --help / --bad-flag; (3) 64 MiB streaming SHA-256 RSS < 15 MiB; (4) UTF-8/space/0444 selective restore
 ADV_WS="$TMP_SANDBOX/adv-ws"
@@ -407,8 +440,8 @@ if ! [[ "${BIG_RSS:-}" =~ ^[1-9][0-9]*$ ]] || [ "$BIG_RSS" -ge 15728640 ]; then
   echo "FAIL: 64 MiB streaming snap RSS ${BIG_RSS:-} >= 15 MiB (15728640 B)" >&2
   exit 1
 fi
-AFUSE_VAULT_DIR="$BIG_VAULT" "$BIN_PATH" --workspace "$BIG_WS" --json prune --keep 0 >/dev/null
-AFUSE_VAULT_DIR="$ADV_VAULT" "$BIN_PATH" --workspace "$ADV_WS" --json prune --keep 0 >/dev/null
+AFUSE_VAULT_DIR="$BIG_VAULT" "$BIN_PATH" --workspace "$BIG_WS" --json prune --keep 0 --all >/dev/null
+AFUSE_VAULT_DIR="$ADV_VAULT" "$BIN_PATH" --workspace "$ADV_WS" --json prune --keep 0 --all >/dev/null
 
 P2_WS="$TMP_SANDBOX/p2-cli-ws"
 P2_VAULT="$TMP_SANDBOX/p2-cli-vault"
@@ -466,7 +499,7 @@ AFUSE_VAULT_DIR="$P2_VAULT" "$BIN_PATH" diff -w "$P2_WS" --json -- latest | grep
 AFUSE_VAULT_DIR="$P2_VAULT" "$BIN_PATH" validate -w "$P2_WS" --json | grep -q '"ok":true' || { echo "FAIL: validate -w failed" >&2; exit 1; }
 DOC_SYS_JSON="$(cd / && AFUSE_VAULT_DIR="$P2_VAULT" "$BIN_PATH" --json doctor)"
 printf '%s' "$DOC_SYS_JSON" | grep -q '"ok":true' || { echo "FAIL: doctor from cwd=/ failed: $DOC_SYS_JSON" >&2; exit 1; }
-AFUSE_VAULT_DIR="$P2_VAULT" "$BIN_PATH" --workspace "$P2_WS" --json prune --keep 0 >/dev/null
+AFUSE_VAULT_DIR="$P2_VAULT" "$BIN_PATH" --workspace "$P2_WS" --json prune --keep 0 --all >/dev/null
 
 # R4 CLI contract checks: upgrade/hook '--', exit code 2 on bad opts, --json --help, 404 unpublished apply
 "$BIN_PATH" upgrade --help | grep -q "USAGE:" || { echo "FAIL: upgrade --help missing USAGE" >&2; exit 1; }
@@ -527,6 +560,6 @@ GUARD_PASS=$(AFUSE_VAULT_DIR="$VAULT" "$BIN_PATH" --workspace "$WS" --json guard
 [ "$(cat "$GUARD_ARGS_OUT")" = "-w:--json" ] || { echo "FAIL: guard swallowed child flags: $(cat "$GUARD_ARGS_OUT")" >&2; exit 1; }
 printf '%s' "$GUARD_PASS" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["ok"] is True and d["exit_code"] == 0, d'
 
-"$BIN_PATH" --workspace "$WS" --json prune --keep 0 >/dev/null
-AFUSE_VAULT_DIR="$HOOK_VAULT" "$BIN_PATH" --workspace "$HOOK_REPO" --json prune --keep 0 >/dev/null
+"$BIN_PATH" --workspace "$WS" --json prune --keep 0 --all >/dev/null
+AFUSE_VAULT_DIR="$HOOK_VAULT" "$BIN_PATH" --workspace "$HOOK_REPO" --json prune --keep 0 --all >/dev/null
 echo "PASS: Gate 2 verified (1,000 files restored, root Inode=$INO_AFTER preserved, binary=${BIN_BYTES}B, RSS=${RSS_BYTES}B, 64MiB_RSS=${BIG_RSS}B, hook & deep-audit suite green)."

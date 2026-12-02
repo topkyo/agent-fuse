@@ -28,6 +28,7 @@ pub struct DoctorReport {
     pub icloud_trash_detected: bool,
     pub vault_dir_count: usize,
     pub orphan_vault_count: usize,
+    pub dataless_file_count: u64,
 }
 
 impl DoctorReport {
@@ -38,7 +39,7 @@ impl DoctorReport {
 
 pub fn format_doctor_json(rep: &DoctorReport) -> String {
     format!(
-        "{{\"ok\":{},\"version\":\"{}\",\"os\":\"{}\",\"arch\":\"{}\",\"apfs_verified\":{},\"clonefile_probe_us\":{},\"free_gib\":{:.2},\"vault_writable\":{},\"workspace_valid\":{},\"snapshot_count\":{},\"trash_roots_readable\":{},\"icloud_trash_detected\":{},\"vault_dir_count\":{},\"orphan_vault_count\":{}}}",
+        "{{\"ok\":{},\"version\":\"{}\",\"os\":\"{}\",\"arch\":\"{}\",\"apfs_verified\":{},\"clonefile_probe_us\":{},\"free_gib\":{:.2},\"vault_writable\":{},\"workspace_valid\":{},\"snapshot_count\":{},\"trash_roots_readable\":{},\"icloud_trash_detected\":{},\"vault_dir_count\":{},\"orphan_vault_count\":{},\"dataless_file_count\":{}}}",
         rep.ok,
         json_escape(&rep.version),
         json_escape(&rep.os),
@@ -52,7 +53,8 @@ pub fn format_doctor_json(rep: &DoctorReport) -> String {
         rep.trash_roots_readable,
         rep.icloud_trash_detected,
         rep.vault_dir_count,
-        rep.orphan_vault_count
+        rep.orphan_vault_count,
+        rep.dataless_file_count
     )
 }
 
@@ -190,5 +192,6 @@ pub fn run_doctor_with_opts(
         icloud_trash_detected,
         vault_dir_count,
         orphan_vault_count: orphan_dirs.len(),
+        dataless_file_count: if !skip_workspace_check && workspace_valid { crate::dataless::count_dataless_files(&target_ws) } else { 0 },
     })
 }
