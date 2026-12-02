@@ -30,10 +30,12 @@ mkdir -p ~/.local/bin && tar xzf afuse-macos-universal.tar.gz -C ~/.local/bin &&
 # 或从源码编译（零外部 Rust 依赖库）：
 cargo install --git https://github.com/topkyo/agent-fuse.git
 
-# Agent Skill 一行安装（Claude Code 读取 ~/.claude/skills/；其他 Agent 可用通用路径 ~/.agents/skills/agent-fuse/）：
-/plugin install agent-fuse --marketplace topkyo/agent-fuse   # Claude Code 2.1.275+：以原生插件方式安装 SKILL.md
+# Agent Skill 安装（Claude Code 读取 ~/.claude/skills/；其他 Agent 可用通用路径 ~/.agents/skills/agent-fuse/）：
+# Claude Code 插件（在 Claude Code 内依次执行两条命令；已在 2.1.332 实测），把 SKILL.md 安装为 agent-fuse 技能：
+/plugin marketplace add topkyo/agent-fuse
+/plugin install agent-fuse@agent-fuse
 # 或手动复制文件：
-mkdir -p ~/.claude/skills/agent-fuse && curl -fsSL https://raw.githubusercontent.com/topkyo/agent-fuse/v0.6.4/SKILL.md -o ~/.claude/skills/agent-fuse/SKILL.md
+mkdir -p ~/.claude/skills/agent-fuse && curl -fsSL https://raw.githubusercontent.com/topkyo/agent-fuse/master/SKILL.md -o ~/.claude/skills/agent-fuse/SKILL.md
 # 可选自动快照钩子：`afuse hook zsh` 覆盖 Claude Code、Cursor、Codex、Gemini CLI、Aider；`afuse hook claude` 输出 PreToolUse 钩子
 
 # 方式 B（AgentFuse Pro 原生桌面端 + 内嵌 afuse CLI，需 Homebrew 7+；最后一行在 Apple 公证前解除隔离）：
