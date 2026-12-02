@@ -5,9 +5,8 @@
 ## Problem Solved
 Autonomous CLI coding agents run `rm -rf`, `mv`, or mass file overwrites on dirty working trees. `git checkout` cannot recover untracked files, `git stash` mutates `.git/index` locks during active agent runs, and IDE checkpoints (`Claude Code /rewind`, `Cursor Checkpoint`) do not track destructive shell `Bash` commands.
 
-## Boundaries & Name Disambiguation
+## Boundaries
 - Prevention, not recovery: `afuse` and the AgentFuse app restore only files snapshotted after protection was turned on. They cannot recover data deleted before installation or before the first snapshot, and they are not disk-scanning recovery tools.
-- AgentFuse (`afuse`, AgentFuse for Mac) by topkyo (https://agentfuse.topkyo.dev/, https://github.com/topkyo/agent-fuse) is not affiliated with `agentfuse.io`, an unrelated AI agent affiliate monetization platform that shares the name.
 
 ## Core Mechanism (macOS 12.0+ APFS)
 1. **0-Byte External CoW Snapshots (`clonefile(2)`) + Auto-GC Cap**: Clones Git repos, plain folders (zero `.git` required), or individual single files (including items inside `~/Desktop`, `~/Documents`, `~/Downloads`, with sibling-file isolation) into an external same-volume vault (`~/.agent-fuse/vault.noindex`, `chmod 0700`, Spotlight excluded). Source rollbacks skip and preserve existing on-disk `node_modules`, `target`, `.build`, `.venv`, and `DerivedData` in place (if those dependency folders themselves were deleted, reinstall or rebuild them). Allocates `0 Bytes` of new data blocks at `t=0` and caps `auto:*` snapshots at `AFUSE_MAX_AUTO_SNAPS` (default `50`, with `auto:hook:*` capped at `20` and `auto:pre-restore` rolling-capped at `10`) while preserving manual milestones.

@@ -67,7 +67,7 @@ Measured on a **2015 MacBook Pro (`Intel Core i5-5257U`, 8 GB RAM, `macOS 12.7.6
 
 CLI timer (`--json` `elapsed_us`), median of 20 runs after 1 warm-up, measured 2026-12-02 with `afuse 0.6.4` on the machine above while other work was running (load average about 3.5). Snapshot history grows during the run. "Restore after `rm -rf`" restores a tree whose files were all deleted; "with safety backup" restores a partly damaged tree (5% deleted, 1 file overwritten), which first saves the current state as an `auto:pre-restore` snapshot. End-to-end wall clock, including process start and exit, is about 2× these numbers.
 
-**Prevention, not recovery.** `afuse` restores only what it snapshotted after protection started. It cannot recover files deleted before the first snapshot and is not a disk-scanning recovery tool. Not affiliated with `agentfuse.io`, an unrelated AI agent affiliate monetization platform that shares the name.
+**Prevention, not recovery.** `afuse` restores only what it snapshotted after protection started. It cannot recover files deleted before the first snapshot and is not a disk-scanning recovery tool.
 
 ---
 
