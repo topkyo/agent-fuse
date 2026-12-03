@@ -2,13 +2,13 @@
 
 **English** | **[简体中文](./README.zh-CN.md)** · **[Website](https://agentfuse.topkyo.dev/)** · **[Contributing](./CONTRIBUTING.md)** · **[Security](./SECURITY.md)**
 
-**APFS Copy-on-Write Workspace Time Machine, Opt-In Agent Hooks & Runaway Circuit Breaker for AI Coding Agents.**
+**Local APFS undo for Mac folders, docs, and AI agents: 0-byte snapshots, in-place restore, opt-in hooks, and a process-group circuit breaker.**
 
 ![AgentFuse Native AppKit Control Window & Timeline Drawer](./assets/app-preview-en.png)
 
 ![agent-fuse 5-Second Conflict & Recovery Flow](./assets/conflict-demo.svg)
 
-> Autonomous coding agents (`Claude Code`, `Cursor`, `Codex`, `Aider`) mutate uncommitted files and spawn subshells that run `rm -rf`. `git checkout` cannot recover untracked work. **`afuse` snapshots your dirty workspace via macOS APFS `clonefile(2)` (`0 Bytes` additional data blocks at `t=0`), reaps runaway agent process groups and background grandchildren on sight, and restores whole trees or individual files in-place while preserving your active terminal's root `cwd` Inode.**
+> Code is cheap to regenerate; half a day of local debug state, untracked test data, configs, or design drafts is not. Built-in agent checkpoints miss Bash subshells, `git checkout` ignores untracked files, and `Cmd+Z` dies once a file is closed or overwritten. **`afuse` snapshots any folder, dirty repo, or single file via macOS APFS `clonefile(2)` (`0 Bytes` at `t=0`), reaps runaway agent process groups on sight, and restores whole trees or individual files in place while keeping your active terminal's root `cwd` Inode.**
 
 ```text
 $ afuse guard --max-delete 5 --auto-rollback -- sh -c 'rm -rf src/*'

@@ -1,9 +1,11 @@
 # AgentFuse (`afuse`) v0.6.6
 
-> Millisecond-scale APFS Copy-on-Write local undo, selective path recovery, opt-in agent hooks, and CLI process-group circuit breaker for macOS coding agents (`Claude Code`, `Cursor`, `Codex`, `Aider`, `zsh`).
+> Local APFS undo for Mac folders, documents, single files, and AI coding agents: 0-byte Copy-on-Write snapshots, in-place and selective path restore, opt-in agent hooks, and a CLI process-group circuit breaker that makes it safer to give agents (`Claude Code`, `Cursor`, `Codex`, `Aider`, `zsh`) shell access.
 
 ## Problem Solved
-Autonomous CLI coding agents run `rm -rf`, `mv`, or mass file overwrites on dirty working trees. `git checkout` cannot recover untracked files, `git stash` mutates `.git/index` locks during active agent runs, and IDE checkpoints (`Claude Code /rewind`, `Cursor Checkpoint`) do not track destructive shell `Bash` commands.
+Code is cheap to regenerate; local state is not. Two groups lose work the same way:
+- **Mac users without Git habits**: design drafts, theses, contracts, notes, and other important folders get overwritten or trashed. `Cmd+Z` stops working once a file is closed or overwritten, iCloud syncs a deletion to every device, and Time Machine runs hourly at best.
+- **Developers running AI agents with shell access**: agents and their subshells run `rm -rf`, `mv`, or mass overwrites on dirty working trees, wiping half a day of uncommitted edits, untracked test data, and local configs. `git checkout` cannot recover untracked files, `git stash` mutates `.git/index` locks during active agent runs, and IDE checkpoints (`Claude Code /rewind`, `Cursor Checkpoint`) do not track destructive shell `Bash` commands. A local snapshot floor plus a process-group kill switch lets you widen agent permissions without betting that state.
 
 ## Boundaries
 - Prevention, not recovery: `afuse` and the AgentFuse app restore only files snapshotted after protection was turned on. They cannot recover data deleted before installation or before the first snapshot, and they are not disk-scanning recovery tools.

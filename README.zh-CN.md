@@ -2,13 +2,13 @@
 
 **[English](./README.md)** | **简体中文** · **[官网](https://agentfuse.topkyo.dev/zh/)** · **[参与贡献](./CONTRIBUTING.md)** · **[安全策略](./SECURITY.md)**
 
-**面向 AI 编程 Agent 的 macOS APFS 写时复制毫秒时光机、可选挂载钩子与失控进程组熔断器。**
+**macOS 文件夹、重要文档与 AI 智能体的本地 APFS 后悔药：零字节快照、原位恢复、可选挂载钩子与失控进程组熔断。**
 
 ![AgentFuse 原生 AppKit 主控窗口与 ⌘Y 图形化时间轴](./assets/app-preview.png)
 
 ![agent-fuse 5秒冲突与原位恢复流程](./assets/conflict-demo.svg)
 
-> 自主编程 Agent（`Claude Code`、`Cursor`、`Codex`、`Aider`）会频繁改写未提交文件，并在子 Shell 中执行 `rm -rf`。`git checkout` 无法找回未追踪文件。**`afuse` 调用 macOS APFS 内核 `clonefile(2)` 对脏工作区拍摄快照（`t=0` 时刻新增数据块为 `0 Bytes`），实时冻结并完整收割失控进程组及后台孙进程，在保留当前终端根目录 `cwd` Inode 不变的前提下，原位还原整仓或指定单文件（142 个文件删光后约 72 ms，命令行中位数）。**
+> 代码可以重新生成，但调了半天的本地运行状态、未追踪测试数据、配置文件，以及重要设计稿和论文重来不起。内置检查点管不住子 Shell 命令，`git checkout` 救不回未追踪文件，文档关闭或覆盖后 `Command+Z` 也已失效。**`afuse` 调用 macOS APFS `clonefile(2)` 为任意文件夹、脏仓库或单个文件留底（`t=0` 新增 `0 Bytes`），发现失控子进程组即刻熔断，并在保留根目录 `cwd` Inode 不变的前提下原位恢复整仓或单文件（142 个文件删光后约 72 ms，命令行中位数）。**
 
 ```text
 $ afuse guard --max-delete 5 --auto-rollback -- sh -c 'rm -rf src/*'
