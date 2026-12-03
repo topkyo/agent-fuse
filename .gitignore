@@ -15,3 +15,4 @@ build/
 *token[-_]map*.csv
 license.key
 .DS_Store
+.playwright-mcp/
