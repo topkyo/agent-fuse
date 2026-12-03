@@ -23,8 +23,8 @@ $ afuse guard --max-delete 5 --auto-rollback -- sh -c 'rm -rf src/*'
 ## Install in 10 Seconds (macOS 12+ APFS · `arm64` & `x86_64`)
 
 ```bash
-# Option A (100% MIT Open-Source CLI only, no Rust toolchain): verified Universal v0.6.5 binary into ~/.local/bin
-cd "$(mktemp -d)" && curl -fsSL -O https://github.com/topkyo/agent-fuse/releases/download/v0.6.5/afuse-macos-universal.tar.gz -O https://github.com/topkyo/agent-fuse/releases/download/v0.6.5/SHA256SUMS.txt
+# Option A (100% MIT Open-Source CLI only, no Rust toolchain): verified Universal v0.6.6 binary into ~/.local/bin
+cd "$(mktemp -d)" && curl -fsSL -O https://github.com/topkyo/agent-fuse/releases/download/v0.6.6/afuse-macos-universal.tar.gz -O https://github.com/topkyo/agent-fuse/releases/download/v0.6.6/SHA256SUMS.txt
 shasum -a 256 -c SHA256SUMS.txt --ignore-missing   # must print "afuse-macos-universal.tar.gz: OK"
 mkdir -p ~/.local/bin && tar xzf afuse-macos-universal.tar.gz -C ~/.local/bin && ~/.local/bin/afuse --version
 # Or build from source (zero external Rust crates):

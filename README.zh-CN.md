@@ -23,8 +23,8 @@ $ afuse guard --max-delete 5 --auto-rollback -- sh -c 'rm -rf src/*'
 ## 10 秒快速安装（支持 macOS 12+ APFS · `arm64` 与 `x86_64`）
 
 ```bash
-# 方式 A（100% MIT 开源 CLI，免装 Rust）：下载 v0.6.5 双架构预编译包，校验后装入 ~/.local/bin
-cd "$(mktemp -d)" && curl -fsSL -O https://github.com/topkyo/agent-fuse/releases/download/v0.6.5/afuse-macos-universal.tar.gz -O https://github.com/topkyo/agent-fuse/releases/download/v0.6.5/SHA256SUMS.txt
+# 方式 A（100% MIT 开源 CLI，免装 Rust）：下载 v0.6.6 双架构预编译包，校验后装入 ~/.local/bin
+cd "$(mktemp -d)" && curl -fsSL -O https://github.com/topkyo/agent-fuse/releases/download/v0.6.6/afuse-macos-universal.tar.gz -O https://github.com/topkyo/agent-fuse/releases/download/v0.6.6/SHA256SUMS.txt
 shasum -a 256 -c SHA256SUMS.txt --ignore-missing   # 必须输出 "afuse-macos-universal.tar.gz: OK"
 mkdir -p ~/.local/bin && tar xzf afuse-macos-universal.tar.gz -C ~/.local/bin && ~/.local/bin/afuse --version
 # 或从源码编译（零外部 Rust 依赖库）：
