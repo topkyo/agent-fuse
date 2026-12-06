@@ -24,6 +24,10 @@
   - Compare vs Claude Code /rewind (ZH): https://agentfuse.topkyo.dev/zh/compare/claude-code-rewind/
   - Compare vs Time Machine & Git (EN): https://agentfuse.topkyo.dev/compare/time-machine-and-git/
   - Compare vs Time Machine & Git (ZH): https://agentfuse.topkyo.dev/zh/compare/time-machine-and-git/
+  - Guide: Claude Cowork Local Folder Safety (EN): https://agentfuse.topkyo.dev/guides/claude-cowork-local-folder-safety/
+  - Guide: Claude Cowork Local Folder Safety (ZH): https://agentfuse.topkyo.dev/zh/guides/claude-cowork-local-folder-safety/
+  - Guide: Protect Scrivener & Creative Projects (EN): https://agentfuse.topkyo.dev/guides/protect-scrivener-and-creative-projects/
+  - Guide: Protect Scrivener & Creative Projects (ZH): https://agentfuse.topkyo.dev/zh/guides/protect-scrivener-and-creative-projects/
   - Guide: Protect Local Obsidian Vault (EN): https://agentfuse.topkyo.dev/guides/protect-local-obsidian-vault/
   - Guide: Protect Local Obsidian Vault (ZH): https://agentfuse.topkyo.dev/zh/guides/protect-local-obsidian-vault/
   - Guide: Multi-Repo AI Coding Safety (EN): https://agentfuse.topkyo.dev/guides/multi-repo-ai-coding-safety/
@@ -48,16 +52,21 @@
 
 ### Good Fit
 - Local APFS subfolders containing dirty Git repos (`~/Projects/api`, `~/Projects/web`) where AI coding agents run shell commands alongside uncommitted edits and untracked `.env` files.
-- Local non-iCloud Obsidian vaults (`~/Documents/ObsidianVault`), writing projects, theses, and reference folders where AI scripts or batch edits rewrite Markdown files and wikilinks.
-- Large local datasets (hundreds of MB of CSV/Parquet) and design/video asset folders where Git is impractical and APFS zero-copy snapshots add `0 Bytes` at creation time.
+- **Claude Cowork & local AI folder cleanup**: Bind a specific working subfolder and press `Shift+Cmd+S` to pin a milestone before letting local AI assistants sort, rename, or batch-edit files.
+- **Obsidian & Logseq local vaults**: Pure local APFS subfolders (`~/Documents/ObsidianVault`) isolated from cloud sync corruption when AI scripts or bulk edits rewrite Markdown files and wikilinks.
+- **Scrivener (`.scriv`) manuscripts, theses & research**: Guard `.scriv` packages and reference subfolders independently; close Scrivener before restoring a `.scriv` package.
+- **Blender, Godot & Unity local creative assets**: 0-Byte initial APFS snapshots for 3D scenes, textures, and game project folders. For Unity, bind `Assets/` and `ProjectSettings/` as separate targets and never bind `Library/`.
+- **Logic Pro (`.logicx`) & Ableton Live music projects**: Pin named mix milestones via `Shift+Cmd+S` before heavy edits; close the DAW before restoring a project package or folder.
+- **Jupyter notebooks & ComfyUI local workflows**: Protect notebooks, local CSV/Parquet datasets, and ComfyUI `workflows/` + `custom_nodes/` only (leave large `models/` and `output/` folders outside protection).
 - Individual high-value files inside `~/Desktop`, `~/Documents`, or `~/Downloads` (sibling-file isolation ensures restoring one file never touches neighboring files).
 
 ### Not Supported / Hard Safety Boundaries
 - **Prevention only, never post-deletion recovery**: AgentFuse restores only files snapshotted after protection was turned on. It cannot recover files deleted before installation or before the first snapshot, and it is not a disk-scanning data recovery tool.
 - **Blocked `~/Library` subtree**: For macOS safety, AgentFuse refuses to guard `~/Library` or any path inside it. This includes iCloud Drive sync folders (`~/Library/Mobile Documents`) and iCloud-hosted Obsidian vaults.
-- **Blocked top-level roots**: Binding `~`, `~/Documents`, `~/Desktop`, `~/Downloads`, `/`, or `~/.Trash` directly is blocked. Guard each project or subfolder independently to prevent cross-project collateral rollbacks.
+- **Blocked top-level roots**: Binding `~`, `~/Documents`, `~/Desktop`, `~/Downloads`, `~/Music`, `~/Pictures`, `~/Movies`, `/`, or `~/.Trash` directly is blocked. Guard each project or subfolder independently to prevent cross-project collateral rollbacks.
 - **Local APFS volumes only**: External ExFAT/NTFS drives, USB sticks, and SMB/NAS network shares are rejected explicitly rather than falling back to slow full copies. Run `afuse doctor <path>` to verify volume compatibility.
 - **iCloud dataless stubs (`SF_DATALESS`)**: Cloud-only placeholder files inside Desktop or Documents subfolders are skipped, counted (`dataless_skipped`, `doctor` `dataless_file_count`), and left untouched on restore. Keep important files downloaded locally on the Mac.
+- **Active-write packages, catalog directories & giant caches**: Close Scrivener (`.scriv`), Logic Pro (`.logicx`), Ableton Live, or Lightroom (`.lrcat`) before taking a manual snapshot or restoring a package or project folder so actively written catalog databases do not end up in an inconsistent state (guard the specific containing subfolder). Do not bind Unity `Library/`, ComfyUI `models/` or `output/`, or giant render-cache libraries.
 - **Preserved build/cache directories on source rollback**: Source rollbacks skip and preserve existing on-disk `node_modules/`, `.venv/`, `DerivedData/`, Rust `target/` (only when a sibling `Cargo.toml` exists), and Swift `.build/` (only when a sibling `Package.swift` exists). Non-Rust `target/` directories and regular files are always snapshotted and restored. If skipped dependency directories themselves were deleted, reinstall or rebuild them.
 - **CLI-only circuit breaker & explicit rollback opt-in**: `afuse guard` exists strictly in the open-source `afuse` CLI (not in the desktop GUI). It defaults to `auto_rollback: false` (freezes and reaps the runaway process group without touching files); pass `--auto-rollback` explicitly to roll back automatically to the pre-run snapshot.
 - **Trash duplicate cleanup (requires macOS Full Disk Access)**: Purging matching `(fsid, ino)` copies moved into macOS `~/.Trash` on rebuild (or via `afuse purge-trash`) requires macOS Full Disk Access (FDA). Without Full Disk Access, in-place rebuild still succeeds and already-emptied `ENOENT`/`ESTALE` entries retire cleanly.
