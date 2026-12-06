@@ -1,6 +1,6 @@
 cask "agent-fuse" do
   version "0.6.7"
-  sha256 "aac8e6c8ec3030d089423681ee0ab3b5894c10a4b01133e15586d7178f1a3caa"
+  sha256 "0eebdb4435e3380fafc8280e467309974c791499715130ac3c2f63090db8c753"
 
   url "https://github.com/topkyo/agent-fuse/releases/download/v#{version}/AgentFuse-#{version}-macos.dmg"
   name "AgentFuse Pro"
