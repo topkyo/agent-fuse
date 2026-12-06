@@ -1,4 +1,4 @@
-# ⚡️ `agent-fuse` (`afuse`) v0.6.6
+# ⚡️ `agent-fuse` (`afuse`) v0.6.7
 
 **[English](./README.md)** | **简体中文** · **[官网](https://agentfuse.topkyo.dev/zh/)** · **[参与贡献](./CONTRIBUTING.md)** · **[安全策略](./SECURITY.md)**
 
@@ -23,8 +23,8 @@ $ afuse guard --max-delete 5 --auto-rollback -- sh -c 'rm -rf src/*'
 ## 10 秒快速安装（支持 macOS 12+ APFS · `arm64` 与 `x86_64`）
 
 ```bash
-# 方式 A（100% MIT 开源 CLI，免装 Rust）：下载 v0.6.6 双架构预编译包，校验后装入 ~/.local/bin
-cd "$(mktemp -d)" && curl -fsSL -O https://github.com/topkyo/agent-fuse/releases/download/v0.6.6/afuse-macos-universal.tar.gz -O https://github.com/topkyo/agent-fuse/releases/download/v0.6.6/SHA256SUMS.txt
+# 方式 A（100% MIT 开源 CLI，免装 Rust）：下载 v0.6.7 双架构预编译包，校验后装入 ~/.local/bin
+cd "$(mktemp -d)" && curl -fsSL -O https://github.com/topkyo/agent-fuse/releases/download/v0.6.7/afuse-macos-universal.tar.gz -O https://github.com/topkyo/agent-fuse/releases/download/v0.6.7/SHA256SUMS.txt
 shasum -a 256 -c SHA256SUMS.txt --ignore-missing   # 必须输出 "afuse-macos-universal.tar.gz: OK"
 mkdir -p ~/.local/bin && tar xzf afuse-macos-universal.tar.gz -C ~/.local/bin && ~/.local/bin/afuse --version
 # 或从源码编译（零外部 Rust 依赖库）：
@@ -54,7 +54,7 @@ xattr -cr /Applications/AgentFuse.app
 
 实测硬件基准：**2015 款 MacBook Pro（`Intel Core i5-5257U`，8 GB 内存，`macOS 12.7.6` APFS）**：
 
-| 对比维度 | `git stash -u` | Electron / IDE 内置检查点 | **`agent-fuse` (`afuse` v0.6.6)** |
+| 对比维度 | `git stash -u` | Electron / IDE 内置检查点 | **`agent-fuse` (`afuse` v0.6.7)** |
 | :--- | :--- | :--- | :--- |
 | 未追踪文件 + 脏工作区 + `.git` 索引 | 局部覆盖且争抢 `.git` 锁 | 仅限编辑器已打开文件且漏检 Bash 删除 | **全工作区 + `.git` 0 字节截断防护 + 单文件精准恢复（外部 `.noindex` 隔离保险库）** |
 | 142 文件：快照 / 删光后恢复 / 含安全备份的恢复 | `50–800 ms` | `200–2,000 ms` | **`13.4 ms` / `71.5 ms` / `203 ms`（P95 `18.5` / `86.6` / `220 ms`）** |
@@ -110,10 +110,10 @@ afuse upgrade --check         # 仅在手动执行时查询 GitHub Releases 新�
 需要零配置成本的原生 macOS 桌面级守护壳（原生 AppKit + QuartzCore + CoreGraphics Swift，单模块严格 `< 400` 行，主壳 `< 1.4 MiB`，双架构 DMG `< 5 MiB` / 单架构 `~2.7 MiB`，冷启动 `< 90 ms`，双仓静默守护 CPU 占用 `< 0.3%`（`5.36 ms` / 2s））？
 
 - **原生菜单栏与 `500×410` ⇄ `720×440` 图形化时间轴抽屉（`⌘Y`）**：支持拖入无 `.git` 普通文件夹或单文件，按 `⌘Y`（或点击「时间轴」）平滑展开 `720×440` 图形化垂直时间轨 + `RestorePlan` 动作导向恢复双栏，支持单文件行内 `[还原]` / `[移除]`；「帮助与诊断」内含 **5 秒安全演练** 与 **简体中文 / English** 实时切换。
-- **后台零干扰守护与废纸篓 TCC 自动收敛**：支持不限目标数量并发守护（底层内置 `200` 项单机流畅护栏，含桌面、文稿、下载目录子项），单文件同级互不干扰、移动/重命名自动跟随，窗口一级菜单直达「登录时打开」，同 Inode 废纸篓副本自动清零并在未授完全磁盘访问权限时自动退休已手动清空的 `ENOENT`/`ESTALE` 条目（同步提供一键「忽略废纸篓提醒」出口）。
-- **v0.6.6 里程碑固定、独立副本与保留快照解绑**：在时间轴任一快照上右键即可「固定里程碑」「编辑备注…」「导出独立副本…」（导出到同一块磁盘上的独立文件夹），按 `⇧⌘S` 创建命名快照；停止保护时可选「移除守护（保留快照）」，日后重新添加同一目录即可接上全部历史。自动快照按 8 周分层留存自动瘦身；若有仅存 iCloud 云端、未下载到本机的文件被跳过，主窗口会显示橙色提示。
+- **后台零干扰守护与废纸篓 TCC 自动收敛**：支持最多 `200` 个独立目标并发守护（Pro 多目标，含桌面、文稿、下载目录子项），单文件同级互不干扰、移动/重命名自动跟随，窗口一级菜单直达「登录时打开」，同 Inode 废纸篓副本自动清零并在未授完全磁盘访问权限时自动退休已手动清空的 `ENOENT`/`ESTALE` 条目（同步提供一键「忽略废纸篓提醒」出口）。
+- **v0.6.7 里程碑固定、独立副本与保留快照解绑**：在时间轴任一快照上右键即可「固定里程碑」「编辑备注…」「导出独立副本…」（导出到同一块磁盘上的独立文件夹），按 `⇧⌘S` 创建命名快照；停止保护时可选「移除守护（保留快照）」，日后重新添加同一目录即可接上全部历史。自动快照按 8 周分层留存自动瘦身；若有仅存 iCloud 云端、未下载到本机的文件被跳过，主窗口会显示橙色提示。
 - **隐私脱敏「APFS 原位恢复凭证」（`1200×630` PNG）与离线反馈分流**：恢复瞬间展示耗时与 Merkle 校验状态，不自动改写系统剪贴板，提供一键**复制凭证图**、分享至 `𝕏` / `微信` 及导出 PNG；内置离线「反馈问题与支持…」双通道弹窗，技术问题一键复制脱敏 `afuse doctor` 摘要前往 GitHub Issues，订单与 14 天退款直连 `support@topkyo.dev`（严禁公开粘贴授权码）。
-- **签名校验更新与终身买断授权**：免费版永久守护 `1` 个目标；Pro 版一次买断（国内专享约 `¥98` / `$13.50 USD`，国际 `$19` USD，均经 Creem.io 结算，支持支付宝、国际卡、Apple Pay、Google Pay 免登录直付并附合规发票；付款后 1 分钟内由 `license@topkyo.dev` 自动邮件发送 `AFUSE1...` 离线激活码，未收到请查垃圾箱），离线解锁不限目标数量并发守护（`200` 项单机护栏）与最多 `3` 台本人 Mac，支持 SHA-256 与签名校验的按需更新与 14 天退款保障。访问 [官方主页 agentfuse.topkyo.dev/zh/](https://agentfuse.topkyo.dev/zh/) 或 [下载通用 DMG](https://github.com/topkyo/agent-fuse/releases/latest)；订单、发码与退款请私密邮件联系 `support@topkyo.dev`。
+- **签名校验更新与终身买断授权**：免费版永久守护 `1` 个目标；Pro 版一次买断（国内专享约 `¥98` / `$13.50 USD`，国际 `$19` USD，均经 Creem.io 结算，支持支付宝、国际卡、Apple Pay、Google Pay 免登录直付并附合规发票；付款后 1 分钟内由 `license@topkyo.dev` 自动邮件发送 `AFUSE1...` 离线激活码，未收到请查垃圾箱），离线解锁最多 `200` 个独立目标并发守护与最多 `3` 台本人 Mac，支持 SHA-256 与签名校验的按需更新与 14 天退款保障。访问 [官方主页 agentfuse.topkyo.dev/zh/](https://agentfuse.topkyo.dev/zh/) 或 [下载通用 DMG](https://github.com/topkyo/agent-fuse/releases/latest)；订单、发码与退款请私密邮件联系 `support@topkyo.dev`。
 
 ---
 
@@ -144,4 +144,4 @@ afuse upgrade --check         # 仅在手动执行时查询 GitHub Releases 新�
 5. **`afuse` 会在后台偷偷联网检查更新吗？自动快照会把硬盘塞满吗？**
    均不会。启动与守护全程 `0` 网络请求，仅在用户手动运行 `afuse upgrade` 或点击菜单“检查更新”时按需查询。自动快照按分层留存自动瘦身（最新 `30` 份 + 近 `7` 天每天 `1` 份 + 近 `8` 周每周 `1` 份），`auto:pre-restore` 恢复前备份按最近 `10` 份滚动保留，手动与已固定的快照保留到你运行 `afuse prune --all` 为止。
 6. **社区免费版与 AgentFuse Pro 终身买断版（国内专享约 `¥98` / `$13.50 USD`，国际 `$19` USD · Creem.io）有何区别？**
-   `afuse` 命令行内核采用 MIT 协议完全免费开源（`$0`）。桌面端免费版可永久守护 `1` 个活跃目标（普通目录或单文件），完整开放 `⌘Y` 图形化时间轴与单文件恢复且无试用倒计时。AgentFuse Pro 一次买断（国内专享约 `¥98` / `$13.50 USD`，国际 `$19` USD，均通过 Creem.io 支持支付宝、国际卡、Apple Pay 与企业报销发票，付款后 1 分钟内由 `license@topkyo.dev` 自动邮件发码，未收到请查垃圾箱）解锁不限目标数量并发守护（底层内置 `200` 项单机流畅护栏），支持至多 `3` 台本人 Mac，采用 100% 离线 `Ed25519` 授权验证。订单、补发或 14 天退款请私密邮件联系 `support@topkyo.dev`。可访问 [官方主页](https://agentfuse.topkyo.dev/zh/)、[GitHub Releases](https://github.com/topkyo/agent-fuse/releases/latest) 或阅读 [`llms.txt`](./llms.txt)。
+   `afuse` 命令行内核采用 MIT 协议完全免费开源（`$0`）。桌面端免费版可永久守护 `1` 个活跃目标（普通目录或单文件），完整开放 `⌘Y` 图形化时间轴与单文件恢复且无试用倒计时。AgentFuse Pro 一次买断（国内专享约 `¥98` / `$13.50 USD`，国际 `$19` USD，均通过 Creem.io 支持支付宝、国际卡、Apple Pay 与企业报销发票，付款后 1 分钟内由 `license@topkyo.dev` 自动邮件发码，未收到请查垃圾箱）解锁最多 `200` 个独立目标并发守护，支持至多 `3` 台本人 Mac，采用 100% 离线 `Ed25519` 授权验证。订单、补发或 14 天退款请私密邮件联系 `support@topkyo.dev`。可访问 [官方主页](https://agentfuse.topkyo.dev/zh/)、[GitHub Releases](https://github.com/topkyo/agent-fuse/releases/latest) 或阅读 [`llms.txt`](./llms.txt)。

@@ -218,7 +218,8 @@ pub fn restore_snapshot_opts_with_vault(
                 }
             }
         }
-        stage_and_replace(&ws, "new", snap_child, &ws.join(snap_name))?;
+        stage_and_replace(&ws, "new", snap_child, &ws.join(snap_name))
+            .map_err(|e| attach_safety_snapshot_hint(e, safety_id.as_deref()))?;
     }
     let mut snap_by_fold: std::collections::HashMap<String, Vec<&OsString>> =
         std::collections::HashMap::with_capacity(snap_children.len());
@@ -235,10 +236,11 @@ pub fn restore_snapshot_opts_with_vault(
             .map(|sns| sns.iter().any(|sn| same_disk_entry(&ws.join(&ws_name), &ws.join(sn))))
             .unwrap_or(false);
         if !points_to_restored {
-            force_remove_all(&ws.join(ws_name))?;
+            force_remove_all(&ws.join(ws_name))
+                .map_err(|e| attach_safety_snapshot_hint(e, safety_id.as_deref()))?;
         }
     }
-    nested_guard.restore_back()?;
+    nested_guard.restore_back().map_err(|e| attach_safety_snapshot_hint(e, safety_id.as_deref()))?;
     recover_orphan_keeps(&ws);
     let _ = chmod_nofollow(&ws, meta.root_mode & 0o777);
     hetero.commit();
@@ -319,24 +321,42 @@ pub fn restore_snapshot_paths_with_vault(
         if let Some(snap_rel) = snap_rel_opt {
             if let Some(live_rel) = live_rel_opt {
                 if live_rel != snap_rel {
-                    prepare_ancestors_writable(&ws, live_rel, false, &mut dir_guard)?;
+                    prepare_ancestors_writable(&ws, live_rel, false, &mut dir_guard)
+                        .map_err(|e| attach_safety_snapshot_hint(e, safety_id.as_deref()))?;
                     let _ = force_remove_all(&ws.join(live_rel));
                 }
             }
-            align_ancestor_case(&ws, snap_rel, &mut dir_guard)?;
-            prepare_ancestors_writable(&ws, snap_rel, true, &mut dir_guard)?;
+            align_ancestor_case(&ws, snap_rel, &mut dir_guard)
+                .map_err(|e| attach_safety_snapshot_hint(e, safety_id.as_deref()))?;
+            prepare_ancestors_writable(&ws, snap_rel, true, &mut dir_guard)
+                .map_err(|e| attach_safety_snapshot_hint(e, safety_id.as_deref()))?;
             let dst_item = ws.join(snap_rel);
-            stage_and_replace(dst_item.parent().unwrap_or(&ws), "sel", &snap_tree.join(snap_rel), &dst_item)?;
+            stage_and_replace(dst_item.parent().unwrap_or(&ws), "sel", &snap_tree.join(snap_rel), &dst_item)
+                .map_err(|e| attach_safety_snapshot_hint(e, safety_id.as_deref()))?;
         } else if let Some(live_rel) = live_rel_opt {
-            prepare_ancestors_writable(&ws, live_rel, false, &mut dir_guard)?;
+            prepare_ancestors_writable(&ws, live_rel, false, &mut dir_guard)
+                .map_err(|e| attach_safety_snapshot_hint(e, safety_id.as_deref()))?;
             let dst_item = ws.join(live_rel);
-            if fs::symlink_metadata(&dst_item).is_ok() { force_remove_all(&dst_item)?; }
+            if fs::symlink_metadata(&dst_item).is_ok() {
+                force_remove_all(&dst_item)
+                    .map_err(|e| attach_safety_snapshot_hint(e, safety_id.as_deref()))?;
+            }
         }
     }
-    nested_guard.restore_back()?;
+    nested_guard.restore_back().map_err(|e| attach_safety_snapshot_hint(e, safety_id.as_deref()))?;
     recover_orphan_keeps(&ws);
     dir_guard.restore_all();
     hetero.commit();
     let ino_after = verify_root_inode(&ws, ino_before)?;
     finalize_restore_unlocked(&ws, TargetKind::Directory, &ws_vault, &meta, ino_before, ino_after, safety_id, false, true, clean_paths.len(), None, true, Some((&snap_tree, &resolved, &clean_paths)), t0)
+}
+
+pub(crate) fn attach_safety_snapshot_hint(mut err: AfuseError, safety_id: Option<&str>) -> AfuseError {
+    if let Some(sid) = safety_id.filter(|s| !s.is_empty()) {
+        err.message = format!(
+            "{} (safety snapshot '{}' saved; run 'afuse restore {}' to revert)",
+            err.message, sid, sid
+        );
+    }
+    err
 }

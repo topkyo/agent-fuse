@@ -8,7 +8,7 @@ description: >-
   while the shell's root directory inode stays intact.
 ---
 
-# Agent-Fuse (`afuse` v0.6.6) · Workspace Undo for Coding Agents
+# Agent-Fuse (`afuse` v0.6.7) · Workspace Undo for Coding Agents
 
 `afuse` clones the workspace (uncommitted edits, untracked files, `.git`) into a same-volume vault at `~/.agent-fuse/vault.noindex` with `clonefile(2)`, so a snapshot costs 0 bytes until files diverge. Pass `--json` on every call and parse the output.
 

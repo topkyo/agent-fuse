@@ -152,8 +152,11 @@ pub(crate) fn allowed_trash_roots_for(
         }
     };
     if let Some(custom) = custom_env {
-        if let Some(safe) = validate_custom_trash_dir(custom, home, ws, euid) {
-            push_if_ok(safe);
+        if !custom.trim().is_empty() {
+            if let Some(safe) = validate_custom_trash_dir(custom, home, ws, euid) {
+                push_if_ok(safe);
+            }
+            return out;
         }
     }
     if let Some(h) = home {

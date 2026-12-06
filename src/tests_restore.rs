@@ -652,3 +652,32 @@ fn t10_crash_leftover_keep_dirs_are_recovered_not_wiped_and_selective_avoids_unr
         "unmapped .afuse.tmp.keep.* must never be destroyed by restore"
     );
 }
+
+#[test]
+fn custom_trash_dir_isolates_from_home_trash_and_safety_hint_attaches_id() {
+    let sb = ScopedDir::new("trash-iso-hint");
+    let home_trash = sb.0.join(".Trash");
+    let custom_trash = sb.0.join("sandbox-trash");
+    fs::create_dir_all(&home_trash).unwrap();
+    fs::create_dir_all(&custom_trash).unwrap();
+    let roots = allowed_trash_roots_for(
+        Some(&sb.0),
+        Some(custom_trash.to_str().unwrap()),
+        None,
+        current_euid(),
+    );
+    assert_eq!(roots, vec![fs::canonicalize(&custom_trash).unwrap()]);
+    assert!(!roots.contains(&fs::canonicalize(&home_trash).unwrap()));
+
+    let err = crate::restore::attach_safety_snapshot_hint(
+        crate::error::AfuseError::new(13, "permission denied"),
+        Some("1700000000000-0001"),
+    );
+    assert!(err.message.contains("1700000000000-0001"));
+    assert!(err.message.contains("afuse restore 1700000000000-0001"));
+    let plain = crate::restore::attach_safety_snapshot_hint(
+        crate::error::AfuseError::new(13, "permission denied"),
+        None,
+    );
+    assert_eq!(plain.message, "permission denied");
+}

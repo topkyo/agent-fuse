@@ -812,7 +812,8 @@ impl Drop for ScopedDir {
         fs::write(&app_bin, b"APP_BUNDLED").unwrap();
         let app_err = perform_upgrade_on_exe(&app_bin).unwrap_err();
         assert_eq!(app_err.code, ERR_USAGE);
-        assert!(app_err.message.contains("brew upgrade --cask --no-quarantine topkyo/tap/agent-fuse"));
+        assert!(app_err.message.contains("brew upgrade --cask topkyo/tap/agent-fuse && xattr -dr com.apple.quarantine /Applications/AgentFuse.app"));
+        assert!(!app_err.message.contains("--no-quarantine"));
 
         let local_bin_dir = sandbox.0.join("local/bin");
         fs::create_dir_all(&local_bin_dir).unwrap();

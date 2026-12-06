@@ -23,7 +23,8 @@ use std::sync::atomic::Ordering;
 pub const DEFAULT_RELEASE_API_URL: &str =
     "https://api.github.com/repos/topkyo/agent-fuse/releases/latest";
 pub const DEFAULT_RELEASES_WEB_URL: &str = "https://github.com/topkyo/agent-fuse/releases";
-pub const BREW_UPGRADE_CMD: &str = "brew upgrade --cask --no-quarantine topkyo/tap/agent-fuse";
+pub const BREW_UPGRADE_CMD: &str =
+    "brew upgrade --cask topkyo/tap/agent-fuse && xattr -dr com.apple.quarantine /Applications/AgentFuse.app";
 pub const DEFAULT_TARBALL_NAME: &str = "afuse-macos-universal.tar.gz";
 
 enum ReleaseFetch {
