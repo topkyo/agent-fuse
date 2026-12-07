@@ -16,8 +16,10 @@
 - **Canonical Web Index**:
   - Home (EN): https://agentfuse.topkyo.dev/
   - Home (ZH): https://agentfuse.topkyo.dev/zh/
-  - For Any Mac Folder (EN): https://agentfuse.topkyo.dev/mac/
-  - For Any Mac Folder (ZH): https://agentfuse.topkyo.dev/zh/mac/
+  - For Any Mac Folder (EN, Root): https://agentfuse.topkyo.dev/
+  - For Any Mac Folder (ZH, Root): https://agentfuse.topkyo.dev/zh/
+  - AI Coding & CLI Edition (EN): https://agentfuse.topkyo.dev/dev/
+  - AI Coding & CLI Edition (ZH): https://agentfuse.topkyo.dev/zh/dev/
   - Press & Media Kit: https://agentfuse.topkyo.dev/press/
   - Benchmarks: https://agentfuse.topkyo.dev/benchmarks/
   - Compare vs Claude Code /rewind (EN): https://agentfuse.topkyo.dev/compare/claude-code-rewind/
