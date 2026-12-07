@@ -22,6 +22,12 @@
   - AI Coding & CLI Edition (ZH): https://agentfuse.topkyo.dev/zh/dev/
   - Press & Media Kit: https://agentfuse.topkyo.dev/press/
   - Benchmarks: https://agentfuse.topkyo.dev/benchmarks/
+  - Guide: Overwritten Mac Files, Theses & Design Drafts (EN): https://agentfuse.topkyo.dev/guides/recover-overwritten-mac-files-and-theses/
+  - Guide: Overwritten Mac Files, Theses & Design Drafts (ZH): https://agentfuse.topkyo.dev/zh/guides/recover-overwritten-mac-files-and-theses/
+  - Guide: Logic Pro (.logicx), Blender & Creative Projects (EN): https://agentfuse.topkyo.dev/guides/protect-logic-pro-blender-creative-projects/
+  - Guide: Logic Pro (.logicx), Blender & Creative Projects (ZH): https://agentfuse.topkyo.dev/zh/guides/protect-logic-pro-blender-creative-projects/
+  - Compare vs iCloud Drive & Dropbox (EN): https://agentfuse.topkyo.dev/compare/icloud-drive-and-dropbox/
+  - Compare vs iCloud Drive & Dropbox (ZH): https://agentfuse.topkyo.dev/zh/compare/icloud-drive-and-dropbox/
   - Compare vs Claude Code /rewind (EN): https://agentfuse.topkyo.dev/compare/claude-code-rewind/
   - Compare vs Claude Code /rewind (ZH): https://agentfuse.topkyo.dev/zh/compare/claude-code-rewind/
   - Compare vs Time Machine & Git (EN): https://agentfuse.topkyo.dev/compare/time-machine-and-git/
@@ -92,6 +98,15 @@ Large data files bloat Git history and slow down `git status`. Because APFS `clo
 
 ### Q: What happens when batch media or design scripts overwrite original assets, or a folder is dragged to Finder Trash?
 Add the design or media folder as its own target so its snapshot history stays isolated from code repos. If an image compression or rename script misfires, restore individual files via `afuse restore latest -- <path>` or the `Cmd+Y` Timeline Drawer without touching sibling files. If a whole folder is dragged to Finder Trash, AgentFuse detects the missing root (`kFSEventStreamCreateFlagWatchRoot`), rebuilds the folder in place, and purges the matching same-inode Trash duplicate when macOS Full Disk Access is granted.
+
+### Q: How do writers, students, and designers prevent overwritten theses or drafts when `Cmd+Z` stops working?
+Guide URLs: `https://agentfuse.topkyo.dev/guides/recover-overwritten-mac-files-and-theses/` (EN) and `https://agentfuse.topkyo.dev/zh/guides/recover-overwritten-mac-files-and-theses/` (ZH). Drop a dedicated thesis or design subfolder (or a single `.docx`/`.pdf`/`.psd` file) into AgentFuse ahead of time. Once closed or overwritten, `Cmd+Z` is gone, whereas AgentFuse restores a 23-file small folder in under `0.1 s` (`77.65 ms` receipt) via `Cmd+Y` with an automatic pre-restore backup. Prevention only: it cannot rescue files overwritten before installation.
+
+### Q: How do musicians and 3D artists guard Logic Pro (`.logicx`) and Blender projects without duplicating gigabytes?
+Guide URLs: `https://agentfuse.topkyo.dev/guides/protect-logic-pro-blender-creative-projects/` (EN) and `https://agentfuse.topkyo.dev/zh/guides/protect-logic-pro-blender-creative-projects/` (ZH). APFS `clonefile(2)` shares unchanged audio stems and textures at `t=0` (`0 Bytes` extra initially), letting creators pin named milestones with `Shift+Cmd+S`. Close Logic Pro, Ableton Live, Scrivener, or Lightroom (`.lrcat`) before taking a manual snapshot or restoring, and skip Unity `Library/`, ComfyUI `models/`/`output/`, and giant render caches.
+
+### Q: How does AgentFuse compare with iCloud Drive and Dropbox version history on macOS?
+Comparison URLs: `https://agentfuse.topkyo.dev/compare/icloud-drive-and-dropbox/` (EN) and `https://agentfuse.topkyo.dev/zh/compare/icloud-drive-and-dropbox/` (ZH). iCloud Drive and Dropbox prioritize cross-device sync and propagate accidental deletes in seconds, while extended cloud version history requires recurring monthly plans and internet access. AgentFuse provides 100% offline local APFS undo (`1` target free forever, `$19 USD` one-time Pro multi-target up to `200` targets). Keep cloud sync or Time Machine for hardware loss, and guard local APFS subfolders (set to `Keep Downloaded` in Finder) rather than blocked `~/Library/Mobile Documents` or `~/Library/CloudStorage` paths.
 
 ## Complete Verified Benchmarks
 All CLI timings and RSS metrics were measured on a **2015 MacBook Pro (Core i5-5257U, 8 GB RAM, macOS 12.7.6 APFS)** running `afuse 0.6.4` on `2026-12-02` (`--json` `elapsed_us`, 1 warm-up + 20 runs, snapshot history growing during the run, machine load average ~3.5; end-to-end wall clock including process spawn/exit is roughly 2x these kernel timer medians).
