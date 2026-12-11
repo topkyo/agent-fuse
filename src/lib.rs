@@ -18,7 +18,9 @@
 //! - `prune` / `retention`: Orphan staging cleanup, label-filtered pruning that spares manual & pinned snapshots unless `--all`,
 //!   GFS hot-30 + 7 daily + 8 weekly auto-snapshot retention (hot-only under 4 GiB free) & user pin/note API.
 //! - `dataless`: iCloud `SF_DATALESS` placeholder detection; snapshots skip and count them, restore keeps them in place.
-//! - `export`: Same-APFS-volume `clonefile` export of a snapshot to a new folder outside the guarded workspace.
+//! - `export`: Same-APFS-volume `clonefile` export of a snapshot to a new folder outside the guarded workspace,
+//!   plus `--file` single regular-file export (no symlink/dataless follow, optional 0400 readonly, <= 512 MiB cross-volume copy).
+//! - `delete`: Exact-id single snapshot deletion that spares rescue anchors and the last snapshot unless forced.
 //! - `hook_json` / `hook_config` / `hook`: Opt-in zsh preexec & Claude Code PreToolUse auto-snap.
 //! - `guard` / `guard_probe`: Isolated process-group fuse tripping on runaway deletes, renames, write spikes or truncation spikes.
 //! - `doctor`: Privacy-safe offline APFS & vault health diagnostics.
@@ -32,6 +34,7 @@ pub mod doctor;
 pub mod error;
 pub mod export;
 pub mod dataless;
+pub mod delete;
 pub(crate) mod fs_guard;
 pub mod guard;
 mod guard_probe;
@@ -85,7 +88,11 @@ pub use manifest::{
 };
 pub use meta::PIN_CONTAINS_DELETED;
 pub use dataless::{count_dataless_files, is_dataless_meta, SF_DATALESS};
-pub use export::{export_snapshot_with_vault, ExportReport};
+pub use delete::delete_snapshot_with_vault;
+pub use export::{
+    export_file_with_vault, export_snapshot_with_vault, ExportFileReport, ExportReport,
+    MAX_CROSS_VOLUME_FILE_BYTES,
+};
 pub use retention::pin_snapshot_with_vault;
 pub use prune::{
     prune_snapshots_opts_with_vault, PruneArgs,
@@ -128,6 +135,8 @@ pub use vault::{
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_delete_export;
 #[cfg(test)]
 mod tests_guard_hook;
 #[cfg(test)]

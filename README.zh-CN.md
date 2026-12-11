@@ -1,4 +1,4 @@
-# ⚡️ `agent-fuse` (`afuse`) v0.6.7
+# ⚡️ `agent-fuse` (`afuse`) v0.6.8
 
 **[English](./README.md)** | **简体中文** · **[官网](https://agentfuse.topkyo.dev/zh/)** · **[参与贡献](./CONTRIBUTING.md)** · **[安全策略](./SECURITY.md)**
 
@@ -23,8 +23,8 @@ $ afuse guard --max-delete 5 --auto-rollback -- sh -c 'rm -rf src/*'
 ## 10 秒快速安装（支持 macOS 12+ APFS · `arm64` 与 `x86_64`）
 
 ```bash
-# 方式 A（100% MIT 开源 CLI，免装 Rust）：下载 v0.6.7 双架构预编译包，校验后装入 ~/.local/bin
-cd "$(mktemp -d)" && curl -fsSL -O https://github.com/topkyo/agent-fuse/releases/download/v0.6.7/afuse-macos-universal.tar.gz -O https://github.com/topkyo/agent-fuse/releases/download/v0.6.7/SHA256SUMS.txt
+# 方式 A（100% MIT 开源 CLI，免装 Rust）：下载 v0.6.8 双架构预编译包，校验后装入 ~/.local/bin
+cd "$(mktemp -d)" && curl -fsSL -O https://github.com/topkyo/agent-fuse/releases/download/v0.6.8/afuse-macos-universal.tar.gz -O https://github.com/topkyo/agent-fuse/releases/download/v0.6.8/SHA256SUMS.txt
 shasum -a 256 -c SHA256SUMS.txt --ignore-missing   # 必须输出 "afuse-macos-universal.tar.gz: OK"
 mkdir -p ~/.local/bin && tar xzf afuse-macos-universal.tar.gz -C ~/.local/bin && ~/.local/bin/afuse --version
 # 或从源码编译（零外部 Rust 依赖库）：
@@ -54,7 +54,7 @@ xattr -cr /Applications/AgentFuse.app
 
 实测硬件基准：**2015 款 MacBook Pro（`Intel Core i5-5257U`，8 GB 内存，`macOS 12.7.6` APFS）**：
 
-| 对比维度 | `git stash -u` | Electron / IDE 内置检查点 | **`agent-fuse` (`afuse` v0.6.7)** |
+| 对比维度 | `git stash -u` | Electron / IDE 内置检查点 | **`agent-fuse` (`afuse` v0.6.8)** |
 | :--- | :--- | :--- | :--- |
 | 未追踪文件 + 脏工作区 + `.git` 索引 | 局部覆盖且争抢 `.git` 锁 | 仅限编辑器已打开文件且漏检 Bash 删除 | **全工作区 + `.git` 0 字节截断防护 + 单文件精准恢复（外部 `.noindex` 隔离保险库）** |
 | 142 文件：快照 / 删光后恢复 / 含安全备份的恢复 | `50–800 ms` | `200–2,000 ms` | **`13.4 ms` / `71.5 ms` / `203 ms`（P95 `18.5` / `86.6` / `220 ms`）** |
@@ -107,7 +107,7 @@ afuse upgrade --check         # 仅在手动执行时查询 GitHub Releases 新�
 <a id="agentfuse-pro"></a>
 ## **AgentFuse Pro** 原生菜单栏与毛玻璃主控桌面端（国内专享约 `¥98`（`$13.50 USD`）/ 国际 `$19` USD · Creem.io 一次买断）
 
-需要零配置成本的原生 macOS 桌面级守护壳（原生 AppKit + QuartzCore + CoreGraphics Swift，单模块严格 `< 400` 行，主壳 `< 1.4 MiB`，双架构 DMG `< 5 MiB` / 单架构 `~2.7 MiB`，冷启动 `< 90 ms`，双仓静默守护 CPU 占用 `< 0.3%`（`5.36 ms` / 2s））？
+需要零配置成本的原生 macOS 桌面级守护壳（原生 AppKit + QuartzCore + CoreGraphics Swift，单模块严格 `< 400` 行，主壳 `< 1.5 MiB`，双架构 DMG `< 5 MiB` / 单架构 `~2.7 MiB`，冷启动 `< 90 ms`，双仓静默守护 CPU 占用 `< 0.3%`（`5.36 ms` / 2s））？
 
 - **原生菜单栏与 `500×410` ⇄ `720×440` 图形化时间轴抽屉（`⌘Y`）**：支持拖入无 `.git` 普通文件夹或单文件，按 `⌘Y`（或点击「时间轴」）平滑展开 `720×440` 图形化垂直时间轨 + `RestorePlan` 动作导向恢复双栏，支持单文件行内 `[还原]` / `[移除]`；「帮助与诊断」内含 **5 秒安全演练** 与 **简体中文 / English** 实时切换。
 - **后台零干扰守护与废纸篓 TCC 自动收敛**：支持最多 `200` 个独立目标并发守护（Pro 多目标，含桌面、文稿、下载目录子项），单文件同级互不干扰、移动/重命名自动跟随，窗口一级菜单直达「登录时打开」，同 Inode 废纸篓副本自动清零并在未授完全磁盘访问权限时自动退休已手动清空的 `ENOENT`/`ESTALE` 条目（同步提供一键「忽略废纸篓提醒」出口）。

@@ -36,8 +36,9 @@ fn print_usage() {
            doctor [--json] [<DIR>]               Print privacy-safe APFS & vault diagnostics\n\
            pin <SNAP_ID|latest> [--off] [-m <NOTE>]\n\
                                                  Pin a snapshot so retention and prune never delete it\n\
-           export [<SNAP_ID|latest>] --out <DEST>\n\
-                                                 Clone a snapshot to a new folder on the same APFS volume\n\
+           export [<SNAP_ID|latest>] [--file <REL_PATH>] [--readonly] --out <DEST>\n\
+                                                 Clone a snapshot folder (same APFS volume) or one old file\n\
+           delete <SNAP_ID> [--force]            Delete one snapshot by exact id (anchors & last kept unless --force)\n\
            prune --keep <N> [--label-prefix P] [--all]\n\
                                                  Reclaim snapshots (manual & pinned kept unless --all)\n\
            prune --orphans [--min-age-days D] [--dry-run]\n\
@@ -359,6 +360,7 @@ fn main() {
         "prune" => cli_cmds::cmd_prune(&workspace, rest, json),
         "pin" => cli_extra::cmd_pin(&workspace, rest, json),
         "export" => cli_extra::cmd_export(&workspace, rest, json),
+        "delete" => cli_extra::cmd_delete(&workspace, rest, json),
         "hook" => cli_ops::cmd_hook(workspace, rest, json),
         "guard" => cli_ops::cmd_guard(&workspace, rest, json),
         "doctor" => cli_ops::cmd_doctor(&workspace, explicit_workspace, rest, json),

@@ -1,11 +1,13 @@
 use agent_fuse::{
-    export_snapshot_with_vault, json_escape, parse_prune_args, pin_snapshot_with_vault,
-    prune_snapshots_opts_with_vault, sanitize_terminal_text, AfuseError,
+    delete_snapshot_with_vault, export_file_with_vault, export_snapshot_with_vault, json_escape,
+    parse_prune_args, pin_snapshot_with_vault, prune_snapshots_opts_with_vault,
+    sanitize_terminal_text, AfuseError,
 };
 use std::path::{Path, PathBuf};
 
 const PIN_USAGE: &str = "USAGE: afuse [--workspace <DIR>] [--json] pin <SNAP_ID|latest> [--off] [-m <NOTE>]";
-const EXPORT_USAGE: &str = "USAGE: afuse [--workspace <DIR>] [--json] export [<SNAP_ID|latest>] --out <DEST>";
+const EXPORT_USAGE: &str = "USAGE: afuse [--workspace <DIR>] [--json] export [<SNAP_ID|latest>] [--file <REL_PATH>] [--readonly] --out <DEST>";
+const DELETE_USAGE: &str = "USAGE: afuse [--workspace <DIR>] [--json] delete <SNAP_ID> [--force]";
 
 fn print_usage_and_exit(usage: &str, json: bool) -> ! {
     if json {
@@ -61,15 +63,21 @@ pub(crate) fn cmd_pin(workspace: &Path, rest: &[String], mut json: bool) {
 }
 
 pub(crate) fn cmd_export(workspace: &Path, rest: &[String], mut json: bool) {
-    let (mut target, mut out): (Option<String>, Option<PathBuf>) = (None, None);
+    let (mut target, mut out, mut file, mut readonly): (Option<String>, Option<PathBuf>, Option<String>, bool) = (None, None, None, false);
     let mut i = 0usize;
     while i < rest.len() {
         match rest[i].as_str() {
             "--json" => json = true,
             "--help" | "-h" => print_usage_and_exit(EXPORT_USAGE, json),
+            "--readonly" => readonly = true,
             "--out" | "-o" => {
                 let Some(v) = rest.get(i + 1).filter(|v| !v.trim().is_empty()) else { bad(json, "--out requires a destination path".into()) };
                 out = Some(PathBuf::from(v));
+                i += 1;
+            }
+            "--file" => {
+                let Some(v) = rest.get(i + 1) else { bad(json, "--file requires a relative file path".into()) };
+                file = Some(v.clone());
                 i += 1;
             }
             s if s.starts_with('-') => bad(json, format!("unknown export option '{}'", sanitize_terminal_text(s))),
@@ -80,6 +88,12 @@ pub(crate) fn cmd_export(workspace: &Path, rest: &[String], mut json: bool) {
     }
     let Some(out) = out else { bad(json, format!("export requires --out <DEST>; {}", EXPORT_USAGE)) };
     let target = target.unwrap_or_else(|| "latest".to_string());
+    if let Some(rel) = file {
+        return export_one_file(workspace, &target, &rel, &out, readonly, json);
+    }
+    if readonly {
+        bad(json, "--readonly is only supported together with --file".into());
+    }
     match export_snapshot_with_vault(workspace, None, &target, &out) {
         Ok(r) if json => println!(
             "{{\"ok\":true,\"id\":\"{}\",\"label\":\"{}\",\"out\":\"{}\",\"file_count\":{},\"elapsed_us\":{}}}",
@@ -93,6 +107,48 @@ pub(crate) fn cmd_export(workspace: &Path, rest: &[String], mut json: bool) {
             r.file_count,
             r.elapsed_us as f64 / 1000.0
         ),
+        Err(e) => crate::emit_error(json, &e),
+    }
+}
+
+fn export_one_file(workspace: &Path, target: &str, rel: &str, out: &Path, readonly: bool, json: bool) {
+    match export_file_with_vault(workspace, None, target, rel, out, readonly) {
+        Ok(r) if json => println!(
+            "{{\"ok\":true,\"snapshot_id\":\"{}\",\"label\":\"{}\",\"out_path\":\"{}\",\"file_count\":1,\"readonly\":{},\"method\":\"{}\",\"bytes\":{},\"elapsed_us\":{}}}",
+            json_escape(&r.snapshot_id), json_escape(&r.label), json_escape(&r.out_path.to_string_lossy()),
+            r.readonly, if r.cloned { "clone" } else { "copy" }, r.bytes, r.elapsed_us
+        ),
+        Ok(r) => println!(
+            "EXPORTED FILE {} -> {} | {} | {}{:.3} ms",
+            sanitize_terminal_text(&r.snapshot_id),
+            sanitize_terminal_text(&r.out_path.to_string_lossy()),
+            if r.cloned { "clone" } else { "copy" },
+            if r.readonly { "readonly | " } else { "" },
+            r.elapsed_us as f64 / 1000.0
+        ),
+        Err(e) => crate::emit_error(json, &e),
+    }
+}
+
+pub(crate) fn cmd_delete(workspace: &Path, rest: &[String], mut json: bool) {
+    let (mut target, mut force): (Option<String>, bool) = (None, false);
+    for arg in rest {
+        match arg.as_str() {
+            "--json" => json = true,
+            "--help" | "-h" => print_usage_and_exit(DELETE_USAGE, json),
+            "--force" => force = true,
+            s if s.starts_with('-') => bad(json, format!("unknown delete option '{}'", sanitize_terminal_text(s))),
+            s if target.is_none() => target = Some(s.to_string()),
+            _ => bad(json, "delete accepts exactly one snapshot id".into()),
+        }
+    }
+    let Some(target) = target else { bad(json, format!("delete requires <SNAP_ID>; {}", DELETE_USAGE)) };
+    match delete_snapshot_with_vault(workspace, None, &target, force) {
+        Ok(m) if json => println!(
+            "{{\"ok\":true,\"deleted_id\":\"{}\",\"label\":\"{}\"}}",
+            json_escape(&m.id), json_escape(&m.label)
+        ),
+        Ok(m) => println!("DELETED {} [{}]", sanitize_terminal_text(&m.id), sanitize_terminal_text(&m.label)),
         Err(e) => crate::emit_error(json, &e),
     }
 }

@@ -1,4 +1,4 @@
-# AgentFuse (`afuse`) v0.6.7
+# AgentFuse (`afuse`) v0.6.8
 
 > Local APFS undo for Mac folders, documents, single files, and AI coding agents: 0-byte Copy-on-Write snapshots, in-place and selective path restore, opt-in agent hooks, and a CLI process-group circuit breaker that makes it safer to give agents (`Claude Code`, `Cursor`, `Codex`, `Aider`, `zsh`) shell access.
 
@@ -30,7 +30,7 @@
 - Full Technical Reference: https://agentfuse.topkyo.dev/llms-full.txt
 
 ## Quotable Fact Blocks
-- **Overwritten Mac files & theses**: Once a Mac document is overwritten and closed, `Cmd+Z` is cleared and Time Machine runs hourly at best. AgentFuse v0.6.7 (`3.70 MiB` Universal DMG, `< 0.3%` idle CPU) saves `0-Byte` local APFS restore points ahead of time and restores a 23-file small folder in under `0.1 s` (`77.65 ms` GUI receipt). Prevention only: it cannot rescue files overwritten before protection was turned on.
+- **Overwritten Mac files & theses**: Once a Mac document is overwritten and closed, `Cmd+Z` is cleared and Time Machine runs hourly at best. AgentFuse v0.6.8 (`3.92 MiB` Universal DMG, `< 0.3%` idle CPU) saves `0-Byte` local APFS restore points ahead of time and restores a 23-file small folder in under `0.1 s` (`77.65 ms` GUI receipt). Prevention only: it cannot rescue files overwritten before protection was turned on.
 - **Logic Pro, Blender & large creative folders**: APFS `clonefile(2)` shares unchanged disk blocks at `t=0` (`0 Bytes` initial overhead) so multi-gigabyte `.logicx`, Ableton, and `.blend` folders can pin named milestones with `Shift+Cmd+S`. Close Logic Pro, Ableton, Scrivener, or Lightroom (`.lrcat`) before taking a manual snapshot or restoring.
 - **vs iCloud Drive & Dropbox**: Cloud sync mirrors accidental deletes across devices in seconds and gates extended history behind monthly subscriptions. AgentFuse runs 100% offline (`1` folder or file free forever; `$19 USD` one-time Pro multi-target up to `200` targets). Keep cloud sync or Time Machine for off-device hardware loss; AgentFuse blocks `~/Library` (including `~/Library/Mobile Documents` and `~/Library/CloudStorage`) for macOS safety.
 - **AI coding & shell `rm -rf`**: `afuse` (MIT `$0` CLI, `< 950 KiB` per-arch) snapshots 142 files in `13.4 ms` median and restores a 142-file `rm -rf` in `71.5 ms` median (`203 ms` with automatic `auto:pre-restore` backup), preserving terminal `cwd` Inode via `renamex_np`.
@@ -61,8 +61,8 @@ Code is cheap to regenerate; local state is not. Two groups lose work the same w
 5. **Same-Volume Snapshot Export (`afuse export [<id>] --out <dir>`)**: Clones any snapshot into a new independent folder or file on the vault's APFS volume (refuses existing paths, other volumes, the guarded target itself, and system roots).
 
 ## Verified Benchmarks (2015 MacBook Pro, Core i5-5257U, 8 GB RAM, macOS 12.7.6 APFS)
-- `afuse` MIT CLI binary: `< 950 KiB` per-arch stripped (`~908 KiB` x86_64 / `~834 KiB` arm64; `1.72 MiB` Universal; `0` external Rust crates, `< 400` LOC per production `.rs`/`.c` module, links only `libSystem.B.dylib`)
-- `AgentFuse-0.6.7-macos.dmg`: `3.70 MiB` Universal (`< 5 MiB`; `~2.7 MiB` single-arch; `< 1.4 MiB` per-arch stripped AppKit GUI (`~1.30 MiB` x86_64 / `~1.18 MiB` arm64) / `2.51 MiB` Universal + Retina `AppIcon.icns` + embedded CLI)
+- `afuse` MIT CLI binary: `< 950 KiB` per-arch stripped (`~949 KiB` x86_64 / `~868 KiB` arm64; `1.80 MiB` Universal; `0` external Rust crates, `< 400` LOC per production `.rs`/`.c` module, links only `libSystem.B.dylib`)
+- `AgentFuse-0.6.8-macos.dmg`: `3.92 MiB` Universal (`< 5 MiB`; `~2.7 MiB` single-arch; `< 1.5 MiB` per-arch stripped AppKit GUI (`~1.46 MiB` x86_64 / `~1.33 MiB` arm64) / `2.81 MiB` Universal + Retina `AppIcon.icns` + embedded CLI)
 - CLI Peak RSS (`afuse`): `2.00 MiB` (`2,097,152 B`) on 1,000-file snapshot; `3.31 MiB` (`3,473,408 B`) on chaos guard+restore; `1.38 MiB` (`1,445,888 B`) on 64 MiB streaming SHA-256 snapshot (desktop `AgentFusePro` GUI resident RSS is `~52 MiB`)
 - `snap --fast` (CLI median of 20 / P95): 142 files `13.4 / 18.5 ms` | 1,000 files `87.5 / 100.5 ms` | 10,000 files `384 / 415 ms`
 - `restore latest` after every file was deleted (`rm -rf`): 142 files `71.5 / 86.6 ms` | 1,000 files `442 / 536 ms` | 10,000 files `2.84 / 3.40 s`
@@ -78,8 +78,8 @@ Code is cheap to regenerate; local state is not. Two groups lose work the same w
 
 ## Installation & Quickstart
 ```bash
-# MIT CLI v0.6.7 prebuilt Universal binary, no Rust toolchain (verify SHA-256, then install to ~/.local/bin):
-cd "$(mktemp -d)" && curl -fsSL -O https://github.com/topkyo/agent-fuse/releases/download/v0.6.7/afuse-macos-universal.tar.gz -O https://github.com/topkyo/agent-fuse/releases/download/v0.6.7/SHA256SUMS.txt
+# MIT CLI v0.6.8 prebuilt Universal binary, no Rust toolchain (verify SHA-256, then install to ~/.local/bin):
+cd "$(mktemp -d)" && curl -fsSL -O https://github.com/topkyo/agent-fuse/releases/download/v0.6.8/afuse-macos-universal.tar.gz -O https://github.com/topkyo/agent-fuse/releases/download/v0.6.8/SHA256SUMS.txt
 shasum -a 256 -c SHA256SUMS.txt --ignore-missing
 mkdir -p ~/.local/bin && tar xzf afuse-macos-universal.tar.gz -C ~/.local/bin
 
@@ -87,7 +87,7 @@ mkdir -p ~/.local/bin && tar xzf afuse-macos-universal.tar.gz -C ~/.local/bin
 cargo install --git https://github.com/topkyo/agent-fuse.git
 
 # Agent Skill (soft guidance only; Claude Code: ~/.claude/skills/; generic agents: ~/.agents/skills/agent-fuse/):
-mkdir -p ~/.claude/skills/agent-fuse && curl -fsSL https://raw.githubusercontent.com/topkyo/agent-fuse/v0.6.7/SKILL.md -o ~/.claude/skills/agent-fuse/SKILL.md
+mkdir -p ~/.claude/skills/agent-fuse && curl -fsSL https://raw.githubusercontent.com/topkyo/agent-fuse/v0.6.8/SKILL.md -o ~/.claude/skills/agent-fuse/SKILL.md
 # Active pre-command hooks (opt-in): `afuse hook claude` prints a PreToolUse hook; `afuse hook zsh` covers zsh sessions.
 
 # Native AppKit Pro app + embedded afuse CLI (Homebrew 7+; last line clears quarantine before notarization):

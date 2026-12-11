@@ -1,4 +1,4 @@
-# ⚡️ `agent-fuse` (`afuse`) v0.6.7
+# ⚡️ `agent-fuse` (`afuse`) v0.6.8
 
 **English** | **[简体中文](./README.zh-CN.md)** · **[Website](https://agentfuse.topkyo.dev/)** · **[Contributing](./CONTRIBUTING.md)** · **[Security](./SECURITY.md)**
 
@@ -23,8 +23,8 @@ $ afuse guard --max-delete 5 --auto-rollback -- sh -c 'rm -rf src/*'
 ## Install in 10 Seconds (macOS 12+ APFS · `arm64` & `x86_64`)
 
 ```bash
-# Option A (100% MIT Open-Source CLI only, no Rust toolchain): verified Universal v0.6.7 binary into ~/.local/bin
-cd "$(mktemp -d)" && curl -fsSL -O https://github.com/topkyo/agent-fuse/releases/download/v0.6.7/afuse-macos-universal.tar.gz -O https://github.com/topkyo/agent-fuse/releases/download/v0.6.7/SHA256SUMS.txt
+# Option A (100% MIT Open-Source CLI only, no Rust toolchain): verified Universal v0.6.8 binary into ~/.local/bin
+cd "$(mktemp -d)" && curl -fsSL -O https://github.com/topkyo/agent-fuse/releases/download/v0.6.8/afuse-macos-universal.tar.gz -O https://github.com/topkyo/agent-fuse/releases/download/v0.6.8/SHA256SUMS.txt
 shasum -a 256 -c SHA256SUMS.txt --ignore-missing   # must print "afuse-macos-universal.tar.gz: OK"
 mkdir -p ~/.local/bin && tar xzf afuse-macos-universal.tar.gz -C ~/.local/bin && ~/.local/bin/afuse --version
 # Or build from source (zero external Rust crates):
@@ -54,7 +54,7 @@ xattr -cr /Applications/AgentFuse.app
 
 Measured on a **2015 MacBook Pro (`Intel Core i5-5257U`, 8 GB RAM, `macOS 12.7.6` APFS)**:
 
-| Dimension | `git stash -u` | Electron / IDE Checkpoints | **`agent-fuse` (`afuse` v0.6.7)** |
+| Dimension | `git stash -u` | Electron / IDE Checkpoints | **`agent-fuse` (`afuse` v0.6.8)** |
 | :--- | :--- | :--- | :--- |
 | Untracked + dirty files + `.git` guard | Partial / touches `.git` lock | Open IDE buffers only | **Full workspace tree + `.git` 0-byte truncation guard + selective path restore (external `.noindex` vault)** |
 | 142-file snap / restore after `rm -rf` / restore with safety backup | `50–800 ms` | `200–2,000 ms` | **`13.4 ms` / `71.5 ms` / `203 ms` (P95 `18.5` / `86.6` / `220 ms`)** |
@@ -107,7 +107,7 @@ Automatic `auto:*` checkpoints use tiered retention: the newest `30`, plus one p
 <a id="agentfuse-pro"></a>
 ## **AgentFuse Pro** Native Menu Bar & Control Window App (`$19` One-Time)
 
-Prefer a zero-friction native macOS desktop shield (pure AppKit + QuartzCore + CoreGraphics Swift, `< 400` LOC per module, `< 1.4 MiB` stripped GUI shell, `< 5 MiB` Universal DMG / `~2.7 MiB` single-arch, `< 90 ms` cold start, `< 0.3%` CPU (`5.36 ms` / 2s) across a 2-repo idle window)?
+Prefer a zero-friction native macOS desktop shield (pure AppKit + QuartzCore + CoreGraphics Swift, `< 400` LOC per module, `< 1.5 MiB` stripped GUI shell, `< 5 MiB` Universal DMG / `~2.7 MiB` single-arch, `< 90 ms` cold start, `< 0.3%` CPU (`5.36 ms` / 2s) across a 2-repo idle window)?
 
 - **Native Menu Bar & `500×410` -> `720×440` Timeline Drawer (`⌘Y`)**: Drop any plain folder (no `.git` needed) or single file, press `⌘Y` (or click Timeline) to smoothly expand the `720×440` graphical vertical timeline drawer + `RestorePlan` action preview with inline per-file `[Restore]` / `[Remove]` controls, try the **5-Second Safe Demo** under Help & Diagnostics, and switch `English / 简体中文` live.
 - **Continuous Background Guard + Trash TCC Auto-Convergence**: Watches up to `200` independent targets concurrently (Pro multi-target, including sub-items inside `~/Desktop`, `~/Documents`, and `~/Downloads`) with sibling isolation, Move/Rename auto-follow, top-level **Open at Login** toggle, and exact-inode `~/.Trash` duplicate cleanup that automatically retires `ENOENT`/`ESTALE` emptied entries even without Full Disk Access (plus a one-click **Dismiss Trash Reminder** action).
