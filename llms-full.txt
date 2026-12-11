@@ -1,13 +1,14 @@
-# AgentFuse (`afuse`) v0.6.7 - Full Technical Reference for AI Assistants & Search Engines
+# AgentFuse (`afuse`) v0.6.8 - Full Technical Reference for AI Assistants & Search Engines
 
 > Local macOS APFS copy-on-write (`clonefile(2)`) safety net for AI coding agents, dirty Git repositories, plain Mac folders, and individual files. Open-source MIT CLI (`afuse`) plus a native AppKit menu-bar desktop app (`AgentFuse.app`). Zero cloud uploads, zero telemetry, zero external Rust crates.
 
 ## TL;DR Fact Card
 - **Product**: AgentFuse (`afuse` CLI + `AgentFuse.app` macOS menu-bar app)
-- **Current Version**: `v0.6.7`
+- **Current Version**: `v0.6.8` (GitHub Release `v0.6.8`, built on GitHub Actions `macos-15`)
 - **Platform**: macOS 12.0+ on local APFS volumes (Universal binary: Apple Silicon `arm64` + Intel `x86_64`)
-- **Universal DMG**: `3.70 MiB` (`< 5 MiB`; `~2.7 MiB` single-arch)
-- **DMG SHA-256**: `0eebdb4435e3380fafc8280e467309974c791499715130ac3c2f63090db8c753`
+- **Universal DMG**: `AgentFuse-0.6.8-macos.dmg` `3.86 MiB` (`4,044,319 B`, about 4.0 MB in Finder; `< 5 MiB`; `~2.7 MiB` single-arch)
+- **DMG SHA-256**: `4b3d392004ab2c22ed40958faaaf0c0654accbc725aa57fa05dd98c93f924388`
+- **CLI Tarball**: `afuse-macos-universal.tar.gz` (`940,509 B`), SHA-256 `352714de71c870065bc95b3af3d09230df454726da2f32488ba628b0fdfc0379`
 - **Core Syscalls**: `clonefile(2)` (0-Byte APFS snapshots at `t=0`), `renamex_np(..., RENAME_SWAP)` (in-place rollback preserving terminal `cwd` Inode), `fsgetpath` (Finder Trash duplicate cleanup with macOS Full Disk Access), `FSEvents` (`kFSEventStreamCreateFlagWatchRoot`), `posix_spawnp(POSIX_SPAWN_SETPGROUP)` (CLI-only process-group circuit breaker)
 - **Pricing & Licensing**:
   - **MIT CLI (`afuse`)**: `$0` forever (open source, 0 external Rust crates)
@@ -45,6 +46,14 @@
   - GitHub Repository: https://github.com/topkyo/agent-fuse
   - Releases & Checksums: https://github.com/topkyo/agent-fuse/releases/latest
 
+## What's New in v0.6.8
+- **`⌘Y` Parallel Space (desktop)**: Every saved version of one folder is stacked as 3D cards in the expanded `720×472` window. Scroll or press `↑`/`↓` to travel between versions, then switch the whole folder in place at the same Finder path (no `final_v1` ... `final_v10` copies). Each extra version allocates `0 Bytes` of new data blocks at `t=0`; only files you later change take new space.
+- **Read-only old-file preview with `Space`**: Select an older version and press `Space` to open a read-only Quick Look preview of an old image, PDF, or document. Restore that single file alone when needed; the rest of the folder stays put.
+- **Finder right-click Services**: Right-click a folder in Finder and choose `AgentFuse: Save Parallel Version` or `AgentFuse: Open Parallel Space` from the Services menu.
+- **`afuse delete <SNAP_ID> [--force]`**: Deletes one snapshot by exact id. Pre-delete rescue anchors, pre-restore safety anchors, and the last remaining snapshot of a target are refused unless `--force` is passed.
+- **`afuse export [<SNAP_ID|latest>] --file <REL_PATH> [--readonly] --out <DEST>`**: Clones one old regular file out of a snapshot as an independent same-volume APFS clone (`0 Bytes` of new data blocks at `t=0`). `--readonly` is accepted only together with `--file`; `.`/`..` path segments, folders, links, and devices are rejected.
+- **One-step Pro checkout + offline QR code**: The in-app `Buy AgentFuse Pro` button opens the official checkout page directly, and a QR code rendered locally with Core Image (`Scan to Pay on Phone`, no network call to draw it) opens the same official checkout page on a phone.
+
 ## 6-Tool Structured Comparison Matrix
 
 | Tool / Approach | Snapshot Mechanism | Captures Shell `rm -rf` & Untracked Files | Plain Non-Git Folders & Single Files | Preserves Terminal `cwd` Inode | Disk Overhead at `t=0` | Offline Privacy & Pricing |
@@ -54,7 +63,7 @@
 | **Claude Code `/rewind`** | Built-in tool-call edit tracking inside Claude Code session | No: tracks built-in file-edit tools only; blind to destructive `Bash` commands (`rm -rf`, `mv`, scripts) | Session-scoped only | Yes | In-session edit log | Tied to Claude Code session |
 | **Gemini CLI Checkpointing** | Shadow Git repository snapshot before tool calls | Limited to tool-mediated edits within a single Gemini CLI session; shadow Git overhead on large files | Shadow Git oriented; not a general macOS desktop folder watcher | Varies by restore path | Shadow Git object copies | Tied to Gemini CLI session |
 | **OpenAI Codex CLI** | OS sandbox (`seatbelt`/container) + approval prompts + Git diff workflow | Prevents unauthorized writes inside sandbox, but once full-auto or host write access is granted, no APFS instant rollback layer | Not a folder/file snapshot utility | N/A | N/A | Tied to Codex CLI execution |
-| **AgentFuse (`afuse` v0.6.7)** | Kernel APFS `clonefile(2)` into external vault (`~/.agent-fuse/vault.noindex`, `0700`, Spotlight excluded) | Yes: captures entire tree including `.git`, untracked `.env`, test data, and `Bash` `rm -rf`; CLI `afuse guard` adds 15 ms process-group kill switch | Yes: arbitrary local APFS folders and individual files (sibling-file isolation) | Yes (`renamex_np` `RENAME_SWAP`) | `0 Bytes` new data blocks at `t=0` | `0` network calls; MIT CLI `$0`, Desktop 1 target free forever, `$19` one-time Pro |
+| **AgentFuse (`afuse` v0.6.8)** | Kernel APFS `clonefile(2)` into external vault (`~/.agent-fuse/vault.noindex`, `0700`, Spotlight excluded) | Yes: captures entire tree including `.git`, untracked `.env`, test data, and `Bash` `rm -rf`; CLI `afuse guard` adds 15 ms process-group kill switch | Yes: arbitrary local APFS folders and individual files (sibling-file isolation) | Yes (`renamex_np` `RENAME_SWAP`) | `0 Bytes` new data blocks at `t=0` | `0` network calls; MIT CLI `$0`, Desktop 1 target free forever, `$19` one-time Pro |
 
 ## Scope Boundaries: Good Fit vs. Not Supported
 
@@ -83,7 +92,8 @@
 - **Tiered Automatic Retention**: Each target keeps the newest `30` `auto:*` snapshots, plus `1` per day for `7` days and `1` per week for `8` weeks. When free disk space drops below `4 GiB`, retention tightens to the newest `30` only. `AFUSE_MAX_AUTO_SNAPS=N` sets a fixed cap. `auto:hook:*` snapshots keep the newest `20` plus the daily/weekly anchors. `auto:pre-restore` safety backups roll at `10`.
 - **Manual & Pinned Milestones**: Manual snapshots (`afuse snap -m "<note>"` or `Shift+Cmd+S`) and pinned snapshots (`afuse pin <id> [--off] [-m "<note>"]` or right-click `Pin Milestone` in Timeline) are never auto-pruned. `afuse prune` skips manual and pinned snapshots unless `--all` is explicitly passed.
 - **Stopping Protection**: Removing a folder from desktop protection preserves its snapshot history by default so re-adding the folder continues the timeline; snapshots are deleted only if the user explicitly selects `Delete Snapshots` or runs `afuse prune --keep 0 --all`.
-- **Same-Volume Export**: `afuse export [<id>] --out <dir>` clones any snapshot into a new independent folder or file on the vault's APFS volume (refuses existing paths, other volumes, the guarded target itself, and system roots).
+- **Same-Volume Export**: `afuse export [<id>] --out <dir>` clones any snapshot into a new independent folder or file on the vault's APFS volume (refuses existing paths, other volumes, the guarded target itself, and system roots). Add `--file <rel_path> [--readonly]` to clone just one old file.
+- **Single-Snapshot Delete**: `afuse delete <SNAP_ID>` removes one snapshot by exact id; rescue anchors, pre-restore safety anchors, and the last remaining snapshot need `--force`.
 
 ## Multi-Directory Isolation Scenarios (Q&A)
 
@@ -111,10 +121,10 @@ Comparison URLs: `https://agentfuse.topkyo.dev/compare/icloud-drive-and-dropbox/
 ## Complete Verified Benchmarks
 All CLI timings and RSS metrics were measured on a **2015 MacBook Pro (Core i5-5257U, 8 GB RAM, macOS 12.7.6 APFS)** running `afuse 0.6.4` on `2026-12-02` (`--json` `elapsed_us`, 1 warm-up + 20 runs, snapshot history growing during the run, machine load average ~3.5; end-to-end wall clock including process spawn/exit is roughly 2x these kernel timer medians).
 
-### Footprint & Binary Sizes (v0.6.7)
-- **MIT CLI binary (`afuse`)**: `< 950 KiB` per-arch stripped (`~908 KiB` x86_64 / `~834 KiB` arm64; `1.72 MiB` Universal; `0` external Rust crates; links only `libSystem.B.dylib`; `< 400` LOC per production `.rs`/`.c` module)
-- **Desktop GUI binary (`AgentFuse.app`)**: `< 1.4 MiB` per-arch stripped AppKit Swift (`~1.30 MiB` x86_64 / `~1.18 MiB` arm64; `2.51 MiB` Universal)
-- **Universal DMG (`AgentFuse-0.6.7-macos.dmg`)**: `3.70 MiB` Universal (`< 5 MiB`; `~2.7 MiB` single-arch)
+### Footprint & Binary Sizes (v0.6.8 GitHub Release, `lipo -detailed_info`)
+- **MIT CLI binary (`afuse`)**: `< 950 KiB` per-arch stripped (`~933 KiB` x86_64 / `~852 KiB` arm64; `1.77 MiB` Universal; `0` external Rust crates; links only `libSystem.B.dylib`; `< 400` LOC per production `.rs`/`.c` module)
+- **Desktop GUI binary (`AgentFuse.app`)**: `< 1.5 MiB` per-arch stripped AppKit Swift (`~1.36 MiB` x86_64 / `~1.28 MiB` arm64; `2.66 MiB` Universal)
+- **Universal DMG (`AgentFuse-0.6.8-macos.dmg`)**: `3.86 MiB` Universal (`4,044,319 B`; `< 5 MiB`; `~2.7 MiB` single-arch)
 - **CLI Peak RSS (`afuse`)**: `2.00 MiB` (`2,097,152 B`) on 1,000-file snapshot; `3.31 MiB` (`3,473,408 B`) on chaos guard+restore; `1.38 MiB` (`1,445,888 B`) on 64 MiB streaming SHA-256 snapshot
 - **Desktop GUI Resident Memory & Idle CPU**: `~52 MiB` resident RSS; `74.78 ms` cold start (`< 90 ms`); `5.36 ms / 2s` idle CPU across 2 `FSEvents` targets (`< 0.3%` single-core); `154.96 ms` (`< 180 ms`) async rescue + `1200x630` `APFS Recovery Receipt` PNG render
 
@@ -137,7 +147,7 @@ brew tap topkyo/tap && brew trust topkyo/tap && brew install --cask agent-fuse &
 cargo install --git https://github.com/topkyo/agent-fuse.git
 
 # Install MIT CLI prebuilt Universal binary with SHA-256 verification:
-cd "$(mktemp -d)" && curl -fsSL -O https://github.com/topkyo/agent-fuse/releases/download/v0.6.7/afuse-macos-universal.tar.gz -O https://github.com/topkyo/agent-fuse/releases/download/v0.6.7/SHA256SUMS.txt
+cd "$(mktemp -d)" && curl -fsSL -O https://github.com/topkyo/agent-fuse/releases/download/v0.6.8/afuse-macos-universal.tar.gz -O https://github.com/topkyo/agent-fuse/releases/download/v0.6.8/SHA256SUMS.txt
 shasum -a 256 -c SHA256SUMS.txt --ignore-missing
 mkdir -p ~/.local/bin && tar xzf afuse-macos-universal.tar.gz -C ~/.local/bin
 
@@ -153,6 +163,8 @@ afuse restore latest -- src/auth.rs         # Selective single-file restore
 afuse pin latest -m "release-baseline"      # Pin milestone against auto-pruning
 afuse pin <id> --off                        # Unpin a snapshot
 afuse export latest --out ../backup-copy    # Export snapshot as independent same-volume APFS clone
+afuse export latest --file src/auth.rs --readonly --out ../auth.rs.old  # Clone one old file, read-only
+afuse delete <SNAP_ID>                      # Delete one snapshot by exact id (anchors need --force)
 afuse prune --keep 5                        # Prune older auto snapshots (keeps manual & pinned)
 afuse purge-trash --json                    # Purge matching ~/.Trash duplicates (requires macOS Full Disk Access)
 afuse doctor --json                         # Check APFS volume, free space, dataless count, and vault health
