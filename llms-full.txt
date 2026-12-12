@@ -6,9 +6,9 @@
 - **Product**: AgentFuse (`afuse` CLI + `AgentFuse.app` macOS menu-bar app)
 - **Current Version**: `v0.6.8` (GitHub Release `v0.6.8`, built on GitHub Actions `macos-15`)
 - **Platform**: macOS 12.0+ on local APFS volumes (Universal binary: Apple Silicon `arm64` + Intel `x86_64`)
-- **Universal DMG**: `AgentFuse-0.6.8-macos.dmg` `3.81 MiB` (`3,990,546 B`, about 4.0 MB in Finder; `< 5 MiB`; `~2.7 MiB` single-arch)
-- **DMG SHA-256**: `850073af6c77ab45491353c2de3ab9a8f815968daeff10382d4068ea8b266bdd`
-- **CLI Tarball**: `afuse-macos-universal.tar.gz` (`942,589 B`), SHA-256 `65c983a4d0c91a72df9e3e3ce5b875c62989ced3460b5b4b25d79ade0eb3fa3b`
+- **Universal DMG**: `AgentFuse-0.6.8-macos.dmg` `3.86 MiB` (`4,046,047 B`, about 4.0 MB in Finder; `< 5 MiB`; `~2.7 MiB` single-arch)
+- **DMG SHA-256**: `c8980a24dc48235119be62fa3bbf914ac60ad344c07f7fe576423bf5f5da2e49`
+- **CLI Tarball**: `afuse-macos-universal.tar.gz` (`943,179 B`), SHA-256 `0bea25793d77603a176eda351dcf411adc2cfae6425388eb58d66f5bd36d6132`
 - **Core Syscalls**: `clonefile(2)` (0-Byte APFS snapshots at `t=0`), `renamex_np(..., RENAME_SWAP)` (in-place rollback preserving terminal `cwd` Inode), `fsgetpath` (Finder Trash duplicate cleanup with macOS Full Disk Access), `FSEvents` (`kFSEventStreamCreateFlagWatchRoot`), `posix_spawnp(POSIX_SPAWN_SETPGROUP)` (CLI-only process-group circuit breaker)
 - **Pricing & Licensing**:
   - **MIT CLI (`afuse`)**: `$0` forever (open source, 0 external Rust crates)
@@ -114,8 +114,8 @@ All CLI timings and RSS metrics were measured on a **2015 MacBook Pro (Core i5-5
 
 ### Footprint & Binary Sizes (v0.6.8 GitHub Release, `lipo -detailed_info`)
 - **MIT CLI binary (`afuse`)**: `< 950 KiB` per-arch stripped (`~937 KiB` x86_64 / `~868 KiB` arm64; `1.79 MiB` Universal; `0` external Rust crates; links only `libSystem.B.dylib`; `< 400` LOC per production `.rs`/`.c` module)
-- **Desktop GUI binary (`AgentFuse.app`)**: `< 1.5 MiB` per-arch stripped AppKit Swift (`~1.28 MiB` x86_64 / `~1.22 MiB` arm64; `2.51 MiB` Universal)
-- **Universal DMG (`AgentFuse-0.6.8-macos.dmg`)**: `3.81 MiB` Universal (`3,990,546 B`; `< 5 MiB`; `~2.7 MiB` single-arch)
+- **Desktop GUI binary (`AgentFuse.app`)**: `< 1.5 MiB` per-arch stripped AppKit Swift (`~1.33 MiB` x86_64 / `~1.25 MiB` arm64; `2.61 MiB` Universal)
+- **Universal DMG (`AgentFuse-0.6.8-macos.dmg`)**: `3.86 MiB` Universal (`4,046,047 B`; `< 5 MiB`; `~2.7 MiB` single-arch)
 - **CLI Peak RSS (`afuse`)**: `2.00 MiB` (`2,097,152 B`) on 1,000-file snapshot; `3.31 MiB` (`3,473,408 B`) on chaos guard+restore; `1.38 MiB` (`1,445,888 B`) on 64 MiB streaming SHA-256 snapshot
 - **Desktop GUI Resident Memory & Idle CPU**: `~52 MiB` resident RSS; `74.78 ms` cold start (`< 90 ms`); `5.36 ms / 2s` idle CPU across 2 `FSEvents` targets (`< 0.3%` single-core)
 
