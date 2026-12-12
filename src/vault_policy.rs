@@ -46,6 +46,16 @@ pub(crate) fn resolve_norm_or_canon(p: &Path) -> PathBuf {
         .unwrap_or_else(|_| lexical_normalize_path(p).unwrap_or_else(|_| p.to_path_buf()))
 }
 
+fn has_photos_library_component(p: &Path) -> bool {
+    p.components().any(|c| match c {
+        std::path::Component::Normal(seg) => seg
+            .to_string_lossy()
+            .to_ascii_lowercase()
+            .ends_with(".photoslibrary"),
+        _ => false,
+    })
+}
+
 pub fn reject_forbidden_workspace_paths(ws: &Path) -> Result<PathBuf, AfuseError> {
     let real_home = real_home_dir()?;
     let env_home = env::var("HOME")
@@ -125,6 +135,13 @@ pub fn reject_forbidden_workspace_paths(ws: &Path) -> Result<PathBuf, AfuseError
                 "binding protected/system/trash subtree is forbidden",
             ));
         }
+    }
+    let ws_norm = resolve_norm_or_canon(ws);
+    if has_photos_library_component(ws) || has_photos_library_component(&ws_norm) {
+        return Err(AfuseError::new(
+            ERR_EINVAL,
+            "binding macOS Photos library (.photoslibrary) is forbidden",
+        ));
     }
     if let Some(v_canon) = env::var("AFUSE_VAULT_DIR")
         .ok()

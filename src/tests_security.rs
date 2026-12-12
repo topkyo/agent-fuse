@@ -20,7 +20,7 @@ mod sec_tests {
     use crate::upgrade_verify::{
         find_extracted_afuse, parse_codesign_identity, validate_candidate_codesign_identity,
     };
-    use crate::vault::resolve_workspace_vault_recovery;
+    use crate::vault::{resolve_workspace_vault_recovery, validate_workspace_binding_with_vault};
     use std::fs;
     use std::os::unix::fs::{symlink, PermissionsExt};
     use std::path::{Path, PathBuf};
@@ -325,5 +325,31 @@ mod sec_tests {
             fs::read_to_string(backups[0].path()).unwrap(),
             "user-important-hetero-file"
         );
+    }
+
+    #[test]
+    fn photos_library_variants_and_subpaths_rejected() {
+        let sb = SecDir::new("photoslib");
+        let vault = sb.0.join("vault");
+        let lower_lib = sb.0.join("Photos.photoslibrary");
+        let mixed_lib = sb.0.join("MyLib.PhotosLibrary");
+        let sub_dir = mixed_lib.join("originals").join("2026");
+        let sub_file = sub_dir.join("img.jpg");
+        let normal_dir = sb.0.join("photos_backup");
+        fs::create_dir_all(&lower_lib).unwrap();
+        fs::create_dir_all(&sub_dir).unwrap();
+        fs::write(&sub_file, b"jpg").unwrap();
+        fs::create_dir_all(&normal_dir).unwrap();
+
+        for target in [&lower_lib, &mixed_lib, &sub_dir, &sub_file] {
+            let err = validate_workspace_binding_with_vault(target, Some(&vault)).unwrap_err();
+            assert_eq!(err.code, ERR_EINVAL);
+            assert!(
+                err.message.to_ascii_lowercase().contains("photoslibrary"),
+                "unexpected message: {}",
+                err.message
+            );
+        }
+        assert!(validate_workspace_binding_with_vault(&normal_dir, Some(&vault)).is_ok());
     }
 }
