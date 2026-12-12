@@ -14,33 +14,21 @@
   - **MIT CLI (`afuse`)**: `$0` forever (open source, 0 external Rust crates)
   - **Desktop Free Edition**: `$0` forever for 1 watched target (repo, plain folder, or single file) with the Parallel Space visual timeline, `RestorePlan` diff preview, and per-file restore unlocked
   - **AgentFuse Pro**: `$19 USD` one-time perpetual license via Creem.io (up to 200 independent targets for Pro multi-target isolation, up to 3 personal Macs, 100% offline `Ed25519` `AFUSE1...` license key emailed by `license@topkyo.dev` within 1 minute, statement descriptor `CREEM*AGENTFUSE`, 14-day no-questions-asked refund policy via `support@topkyo.dev`, free lifetime updates)
-- **Canonical Web Index**:
-  - Home (EN): https://agentfuse.topkyo.dev/
-  - Home (ZH): https://agentfuse.topkyo.dev/zh/
-  - For Any Mac Folder (EN, Root): https://agentfuse.topkyo.dev/
-  - For Any Mac Folder (ZH, Root): https://agentfuse.topkyo.dev/zh/
+- **Canonical Web Index (14 Core Pages)**:
+  - Home / 10x Parallel Space for Any Mac Folder (EN): https://agentfuse.topkyo.dev/
+  - Home / 10x Parallel Space for Any Mac Folder (ZH): https://agentfuse.topkyo.dev/zh/
   - AI Coding & CLI Edition (EN): https://agentfuse.topkyo.dev/dev/
   - AI Coding & CLI Edition (ZH): https://agentfuse.topkyo.dev/zh/dev/
   - Press & Media Kit: https://agentfuse.topkyo.dev/press/
   - Benchmarks: https://agentfuse.topkyo.dev/benchmarks/
-  - Guide: Overwritten Mac Files, Theses & Design Drafts (EN): https://agentfuse.topkyo.dev/guides/recover-overwritten-mac-files-and-theses/
-  - Guide: Overwritten Mac Files, Theses & Design Drafts (ZH): https://agentfuse.topkyo.dev/zh/guides/recover-overwritten-mac-files-and-theses/
-  - Guide: Logic Pro (.logicx), Blender & Creative Projects (EN): https://agentfuse.topkyo.dev/guides/protect-logic-pro-blender-creative-projects/
-  - Guide: Logic Pro (.logicx), Blender & Creative Projects (ZH): https://agentfuse.topkyo.dev/zh/guides/protect-logic-pro-blender-creative-projects/
+  - Master Guide: 10x Parallel Space & Overwrite Recovery (Theses, Design, Logic Pro, Blender, Scrivener & Obsidian) (EN): https://agentfuse.topkyo.dev/guides/recover-overwritten-mac-files-and-theses/
+  - Master Guide: 10x Parallel Space & Overwrite Recovery (ZH): https://agentfuse.topkyo.dev/zh/guides/recover-overwritten-mac-files-and-theses/
   - Compare vs iCloud Drive & Dropbox (EN): https://agentfuse.topkyo.dev/compare/icloud-drive-and-dropbox/
   - Compare vs iCloud Drive & Dropbox (ZH): https://agentfuse.topkyo.dev/zh/compare/icloud-drive-and-dropbox/
   - Compare vs Claude Code /rewind (EN): https://agentfuse.topkyo.dev/compare/claude-code-rewind/
   - Compare vs Claude Code /rewind (ZH): https://agentfuse.topkyo.dev/zh/compare/claude-code-rewind/
   - Compare vs Time Machine & Git (EN): https://agentfuse.topkyo.dev/compare/time-machine-and-git/
   - Compare vs Time Machine & Git (ZH): https://agentfuse.topkyo.dev/zh/compare/time-machine-and-git/
-  - Guide: Claude Cowork Local Folder Safety (EN): https://agentfuse.topkyo.dev/guides/claude-cowork-local-folder-safety/
-  - Guide: Claude Cowork Local Folder Safety (ZH): https://agentfuse.topkyo.dev/zh/guides/claude-cowork-local-folder-safety/
-  - Guide: Protect Scrivener & Creative Projects (EN): https://agentfuse.topkyo.dev/guides/protect-scrivener-and-creative-projects/
-  - Guide: Protect Scrivener & Creative Projects (ZH): https://agentfuse.topkyo.dev/zh/guides/protect-scrivener-and-creative-projects/
-  - Guide: Protect Local Obsidian Vault (EN): https://agentfuse.topkyo.dev/guides/protect-local-obsidian-vault/
-  - Guide: Protect Local Obsidian Vault (ZH): https://agentfuse.topkyo.dev/zh/guides/protect-local-obsidian-vault/
-  - Guide: Multi-Repo AI Coding Safety (EN): https://agentfuse.topkyo.dev/guides/multi-repo-ai-coding-safety/
-  - Guide: Multi-Repo AI Coding Safety (ZH): https://agentfuse.topkyo.dev/zh/guides/multi-repo-ai-coding-safety/
   - Short Context: https://agentfuse.topkyo.dev/llms.txt
   - Full Context: https://agentfuse.topkyo.dev/llms-full.txt
   - GitHub Repository: https://github.com/topkyo/agent-fuse
@@ -116,7 +104,7 @@ Add the design or media folder as its own target so its snapshot history stays i
 Guide URLs: `https://agentfuse.topkyo.dev/guides/recover-overwritten-mac-files-and-theses/` (EN) and `https://agentfuse.topkyo.dev/zh/guides/recover-overwritten-mac-files-and-theses/` (ZH). Drop a dedicated thesis or design subfolder (or a single `.docx`/`.pdf`/`.psd` file) into AgentFuse ahead of time. Once closed or overwritten, `Cmd+Z` is gone, whereas AgentFuse restores a 23-file small folder in under `0.1 s` (`77.65 ms` read from the in-app restore banner) from the Parallel Space timeline with an automatic pre-restore backup. Prevention only: it cannot rescue files overwritten before installation.
 
 ### Q: How do musicians and 3D artists guard Logic Pro (`.logicx`) and Blender projects without duplicating gigabytes?
-Guide URLs: `https://agentfuse.topkyo.dev/guides/protect-logic-pro-blender-creative-projects/` (EN) and `https://agentfuse.topkyo.dev/zh/guides/protect-logic-pro-blender-creative-projects/` (ZH). APFS `clonefile(2)` shares unchanged audio stems and textures at `t=0` (`0 Bytes` extra initially), letting creators pin named milestones with `Cmd+S` (Save New Version…). Close Logic Pro, Ableton Live, Scrivener, or Lightroom (`.lrcat`) before taking a manual snapshot or restoring, and skip Unity `Library/`, ComfyUI `models/`/`output/`, and giant render caches.
+Guide URLs: `https://agentfuse.topkyo.dev/guides/recover-overwritten-mac-files-and-theses/` (EN) and `https://agentfuse.topkyo.dev/zh/guides/recover-overwritten-mac-files-and-theses/` (ZH). APFS `clonefile(2)` shares unchanged audio stems and textures at `t=0` (`0 Bytes` extra initially), letting creators pin named milestones with `Cmd+S` (Save New Version…). Close Logic Pro, Ableton Live, Scrivener, or Lightroom (`.lrcat`) before taking a manual snapshot or restoring, and skip Unity `Library/`, ComfyUI `models/`/`output/`, and giant render caches.
 
 ### Q: How does AgentFuse compare with iCloud Drive and Dropbox version history on macOS?
 Comparison URLs: `https://agentfuse.topkyo.dev/compare/icloud-drive-and-dropbox/` (EN) and `https://agentfuse.topkyo.dev/zh/compare/icloud-drive-and-dropbox/` (ZH). iCloud Drive and Dropbox prioritize cross-device sync and propagate accidental deletes in seconds, while extended cloud version history requires recurring monthly plans and internet access. AgentFuse provides local APFS undo that works without internet access (`1` target free forever, `$19 USD` one-time Pro multi-target up to `200` targets). Keep cloud sync or Time Machine for hardware loss, and guard local APFS subfolders (set to `Keep Downloaded` in Finder) rather than blocked `~/Library/Mobile Documents` or `~/Library/CloudStorage` paths.

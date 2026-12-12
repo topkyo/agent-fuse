@@ -201,6 +201,35 @@ pub(crate) fn copy_regular_stream(src: &Path, src_meta: &fs::Metadata, dest: &Pa
     Ok(())
 }
 
+fn resolve_single_file_fallback(tree: &Path, rel: &Path, orig: AfuseError) -> Result<(PathBuf, fs::Metadata), AfuseError> {
+    if rel.components().count() != 1 {
+        return Err(orig);
+    }
+    let rd = fs::read_dir(tree).map_err(|_| orig.clone())?;
+    let mut entries = Vec::with_capacity(2);
+    for item in rd {
+        let ent = item.map_err(|e| io_err(e, "cannot inspect snapshot tree"))?;
+        entries.push(ent.path());
+        if entries.len() > 1 {
+            return Err(invalid("single-file snapshot tree must contain exactly one entry"));
+        }
+    }
+    let Some(cand) = entries.pop() else {
+        return Err(orig);
+    };
+    let m = fs::symlink_metadata(&cand).map_err(|_| orig)?;
+    if m.file_type().is_symlink() {
+        return Err(invalid("snapshot path contains a symlink; refusing to follow it"));
+    }
+    if !m.file_type().is_file() {
+        return Err(invalid("--file exports regular files only (not folders, links or devices)"));
+    }
+    if is_dataless_meta(&m) {
+        return Err(invalid("file is an iCloud placeholder that was never downloaded; refusing to fetch it"));
+    }
+    Ok((cand, m))
+}
+
 pub fn export_file_with_vault(
     workspace: &Path,
     vault_override: Option<&Path>,
@@ -212,7 +241,14 @@ pub fn export_file_with_vault(
     let rel = validate_rel_file(rel_file)?;
     let (_ws, ws_vault, _guard) = lock_vault_and_resolve(workspace, vault_override)?;
     let meta = resolve_snapshot_id(&ws_vault, target)?;
-    let (src, src_meta) = resolve_tree_file(&ws_vault.join("snapshots").join(&meta.id).join("tree"), &rel)?;
+    let tree = ws_vault.join("snapshots").join(&meta.id).join("tree");
+    let (src, src_meta) = match resolve_tree_file(&tree, &rel) {
+        Ok(found) => found,
+        Err(err) if err.code == ERR_ENOENT && meta.target_kind == TargetKind::SingleFile => {
+            resolve_single_file_fallback(&tree, &rel, err)?
+        }
+        Err(err) => return Err(err),
+    };
     let (dest, same_volume) = validate_file_out(out_path, &ws_vault)?;
     if !same_volume && src_meta.len() > MAX_CROSS_VOLUME_FILE_BYTES {
         return Err(exdev("cross-volume single-file export is limited to 512 MiB; save it on the same disk instead".into()));

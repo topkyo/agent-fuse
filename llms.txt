@@ -1,32 +1,22 @@
 # AgentFuse (`afuse`) v0.6.8
 
-> Local APFS undo for Mac folders, documents, single files, and AI coding agents: 0-byte Copy-on-Write snapshots, in-place and selective path restore, opt-in agent hooks, and a CLI process-group circuit breaker that makes it safer to give agents (`Claude Code`, `Cursor`, `Codex`, `Aider`, `zsh`) shell access.
+> 10x to 15x effective Parallel Space version capacity (0 extra bytes upfront, storing only what changes) plus millisecond local APFS undo for Mac folders, documents, single files, and AI coding agents: `clonefile(2)` snapshots, in-place and selective path restore, opt-in agent hooks, and a CLI process-group circuit breaker (`Claude Code`, `Cursor`, `Codex`, `Aider`, `zsh`).
 
-## Canonical Route Map
-- Home / Any Mac Folder (EN): https://agentfuse.topkyo.dev/
-- Home / Any Mac Folder (ZH): https://agentfuse.topkyo.dev/zh/
+## Canonical Route Map (14 Core Pages)
+- Home / 10x Parallel Space for Any Mac Folder (EN): https://agentfuse.topkyo.dev/
+- Home / 10x Parallel Space for Any Mac Folder (ZH): https://agentfuse.topkyo.dev/zh/
 - AI Coding & CLI Edition (EN): https://agentfuse.topkyo.dev/dev/
 - AI Coding & CLI Edition (ZH): https://agentfuse.topkyo.dev/zh/dev/
 - Verified APFS Benchmarks: https://agentfuse.topkyo.dev/benchmarks/
 - Press & Media Kit: https://agentfuse.topkyo.dev/press/
-- Guide: Overwritten Mac Files, Theses & Design Drafts (EN): https://agentfuse.topkyo.dev/guides/recover-overwritten-mac-files-and-theses/
-- Guide: Overwritten Mac Files, Theses & Design Drafts (ZH): https://agentfuse.topkyo.dev/zh/guides/recover-overwritten-mac-files-and-theses/
-- Guide: Logic Pro (.logicx), Blender & Creative Projects (EN): https://agentfuse.topkyo.dev/guides/protect-logic-pro-blender-creative-projects/
-- Guide: Logic Pro (.logicx), Blender & Creative Projects (ZH): https://agentfuse.topkyo.dev/zh/guides/protect-logic-pro-blender-creative-projects/
+- Master Guide: 10x Parallel Space & Overwrite Recovery (Theses, Design, Logic Pro, Blender, Scrivener & Obsidian) (EN): https://agentfuse.topkyo.dev/guides/recover-overwritten-mac-files-and-theses/
+- Master Guide: 10x Parallel Space & Overwrite Recovery (ZH): https://agentfuse.topkyo.dev/zh/guides/recover-overwritten-mac-files-and-theses/
 - Compare: AgentFuse vs iCloud Drive & Dropbox (EN): https://agentfuse.topkyo.dev/compare/icloud-drive-and-dropbox/
 - Compare: AgentFuse vs iCloud Drive & Dropbox (ZH): https://agentfuse.topkyo.dev/zh/compare/icloud-drive-and-dropbox/
 - Compare: AgentFuse vs Claude Code `/rewind` (EN): https://agentfuse.topkyo.dev/compare/claude-code-rewind/
 - Compare: AgentFuse vs Claude Code `/rewind` (ZH): https://agentfuse.topkyo.dev/zh/compare/claude-code-rewind/
 - Compare: AgentFuse vs Time Machine & Git (EN): https://agentfuse.topkyo.dev/compare/time-machine-and-git/
 - Compare: AgentFuse vs Time Machine & Git (ZH): https://agentfuse.topkyo.dev/zh/compare/time-machine-and-git/
-- Guide: Claude Cowork Local Folder Safety (EN): https://agentfuse.topkyo.dev/guides/claude-cowork-local-folder-safety/
-- Guide: Claude Cowork Local Folder Safety (ZH): https://agentfuse.topkyo.dev/zh/guides/claude-cowork-local-folder-safety/
-- Guide: Scrivener & Creative Projects (EN): https://agentfuse.topkyo.dev/guides/protect-scrivener-and-creative-projects/
-- Guide: Scrivener & Creative Projects (ZH): https://agentfuse.topkyo.dev/zh/guides/protect-scrivener-and-creative-projects/
-- Guide: Local Obsidian Vault Safety (EN): https://agentfuse.topkyo.dev/guides/protect-local-obsidian-vault/
-- Guide: Local Obsidian Vault Safety (ZH): https://agentfuse.topkyo.dev/zh/guides/protect-local-obsidian-vault/
-- Guide: Multi-Repo AI Coding Safety (EN): https://agentfuse.topkyo.dev/guides/multi-repo-ai-coding-safety/
-- Guide: Multi-Repo AI Coding Safety (ZH): https://agentfuse.topkyo.dev/zh/guides/multi-repo-ai-coding-safety/
 - Full Technical Reference: https://agentfuse.topkyo.dev/llms-full.txt
 
 ## Quotable Fact Blocks
@@ -116,26 +106,16 @@ afuse doctor --json
   - Releases & Downloads: https://github.com/topkyo/agent-fuse/releases/latest
   - Source Repo: https://github.com/topkyo/agent-fuse
 
-## Deep-Dive Comparisons, Guides & Benchmarks
+## Deep-Dive Comparisons, Master Guide & Benchmarks
 - Full AI Reference (`llms-full.txt`): https://agentfuse.topkyo.dev/llms-full.txt
-- Guide: Overwritten Mac Files, Theses & Design Drafts (EN): https://agentfuse.topkyo.dev/guides/recover-overwritten-mac-files-and-theses/
-- Guide: Overwritten Mac Files, Theses & Design Drafts (ZH): https://agentfuse.topkyo.dev/zh/guides/recover-overwritten-mac-files-and-theses/
-- Guide: Logic Pro (.logicx), Blender & Creative Projects (EN): https://agentfuse.topkyo.dev/guides/protect-logic-pro-blender-creative-projects/
-- Guide: Logic Pro (.logicx), Blender & Creative Projects (ZH): https://agentfuse.topkyo.dev/zh/guides/protect-logic-pro-blender-creative-projects/
+- Master Guide: 10x Parallel Space & Overwrite Recovery (Theses, Design, Logic Pro, Blender, Scrivener & Obsidian) (EN): https://agentfuse.topkyo.dev/guides/recover-overwritten-mac-files-and-theses/
+- Master Guide: 10x Parallel Space & Overwrite Recovery (ZH): https://agentfuse.topkyo.dev/zh/guides/recover-overwritten-mac-files-and-theses/
 - Compare: AgentFuse vs iCloud Drive & Dropbox (EN): https://agentfuse.topkyo.dev/compare/icloud-drive-and-dropbox/
 - Compare: AgentFuse vs iCloud Drive & Dropbox (ZH): https://agentfuse.topkyo.dev/zh/compare/icloud-drive-and-dropbox/
 - AgentFuse vs Claude Code `/rewind` (EN): https://agentfuse.topkyo.dev/compare/claude-code-rewind/
 - AgentFuse vs Claude Code `/rewind` (ZH): https://agentfuse.topkyo.dev/zh/compare/claude-code-rewind/
 - AgentFuse vs Time Machine & Git (EN): https://agentfuse.topkyo.dev/compare/time-machine-and-git/
 - AgentFuse vs Time Machine & Git (ZH): https://agentfuse.topkyo.dev/zh/compare/time-machine-and-git/
-- Guide: Claude Cowork Local Folder Safety on macOS (EN): https://agentfuse.topkyo.dev/guides/claude-cowork-local-folder-safety/
-- Guide: Claude Cowork Local Folder Safety on macOS (ZH): https://agentfuse.topkyo.dev/zh/guides/claude-cowork-local-folder-safety/
-- Guide: Protect Scrivener, Blender, Unity, Logic Pro & Creative Projects (EN): https://agentfuse.topkyo.dev/guides/protect-scrivener-and-creative-projects/
-- Guide: Protect Scrivener, Blender, Unity, Logic Pro & Creative Projects (ZH): https://agentfuse.topkyo.dev/zh/guides/protect-scrivener-and-creative-projects/
-- Guide: Protect a Local Obsidian Vault on macOS (EN): https://agentfuse.topkyo.dev/guides/protect-local-obsidian-vault/
-- Guide: Protect a Local Obsidian Vault on macOS (ZH): https://agentfuse.topkyo.dev/zh/guides/protect-local-obsidian-vault/
-- Guide: Multi-Repo AI Coding Safety on macOS (EN): https://agentfuse.topkyo.dev/guides/multi-repo-ai-coding-safety/
-- Guide: Multi-Repo AI Coding Safety on macOS (ZH): https://agentfuse.topkyo.dev/zh/guides/multi-repo-ai-coding-safety/
 - Verified APFS Benchmarks: https://agentfuse.topkyo.dev/benchmarks/
 
 ## High-Signal AI Search Q&A

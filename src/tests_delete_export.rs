@@ -3,6 +3,7 @@ use crate::delete::delete_snapshot_with_vault;
 use crate::error::{ERR_EEXIST, ERR_EINVAL, ERR_ENOENT, ERR_EPERM};
 use crate::export::{copy_regular_stream, export_file_with_vault, export_snapshot_with_vault};
 use crate::meta::SnapshotOrigin;
+use crate::relocate::relocate_workspace_vault_with;
 use crate::snapshot::{create_snapshot_opts_with_vault, list_snapshots_with_vault};
 use crate::tests::{ScopedDir, TestEnvGuard, ENV_LOCK};
 use crate::vault::prepare_live_workspace_vault_with;
@@ -190,4 +191,68 @@ fn cross_volume_stream_copy_is_exact_nofollow_and_never_overwrites() {
     fs::write(&other, b"swap").unwrap();
     assert_eq!(copy_regular_stream(&other, &meta, &sb.0.join("d3.bin")).unwrap_err().code, ERR_EINVAL);
     assert!(!sb.0.join("d2.bin").exists() && !sb.0.join("d3.bin").exists());
+}
+
+#[test]
+fn export_single_file_target_falls_back_after_rename_with_safety_checks() {
+    let _lock = ENV_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    let _eg = TestEnvGuard::clean(&["AFUSE_MAX_AUTO_SNAPS"]);
+    let sb = ScopedDir::new("exp-single-rename");
+    let (dir, vault) = (sb.0.join("docs"), sb.0.join("vault"));
+    fs::create_dir_all(&dir).unwrap();
+    fs::create_dir_all(&vault).unwrap();
+
+    let old_path = dir.join("thesis-draft.md");
+    fs::write(&old_path, b"chapter 1 v1\n").unwrap();
+    let ino = fs::symlink_metadata(&old_path).unwrap().st_ino();
+    let s1 = create_snapshot_opts_with_vault(&old_path, Some(&vault), "v1", false).unwrap().id;
+
+    let new_path = dir.join("thesis-final.md");
+    fs::rename(&old_path, &new_path).unwrap();
+    relocate_workspace_vault_with(&old_path, &new_path, Some(&vault), Some(ino)).unwrap();
+    fs::write(&new_path, b"chapter 1 v2\n").unwrap();
+    let _s2 = create_snapshot_opts_with_vault(&new_path, Some(&vault), "v2", false).unwrap().id;
+
+    // Simulate a legacy/immutable snapshot tree that retained the pre-rename leaf name.
+    let s1_tree = snaps_dir(&new_path, &vault).join(&s1).join("tree");
+    let renamed_in_tree = s1_tree.join("thesis-final.md");
+    let snap_file = s1_tree.join("thesis-draft.md");
+    if renamed_in_tree.exists() {
+        let mut perms = fs::symlink_metadata(&s1_tree).unwrap().permissions();
+        perms.set_mode(0o700);
+        let _ = fs::set_permissions(&s1_tree, perms);
+        crate::apfs::clear_immutable_nofollow(&s1_tree);
+        crate::apfs::clear_immutable_nofollow(&renamed_in_tree);
+        fs::rename(&renamed_in_tree, &snap_file).unwrap();
+    }
+    assert!(snap_file.exists() && !renamed_in_tree.exists());
+
+    let out = sb.0.join("preview-v1.md");
+    let r = export_file_with_vault(&new_path, Some(&vault), &s1, "thesis-final.md", &out, true).unwrap();
+    assert_eq!((r.snapshot_id.as_str(), r.readonly, r.bytes), (s1.as_str(), true, 13));
+    assert_eq!(fs::read(&out).unwrap(), b"chapter 1 v1\n");
+    assert_eq!(fs::symlink_metadata(&out).unwrap().permissions().mode() & 0o777, 0o400);
+
+    let nested_err = export_file_with_vault(&new_path, Some(&vault), &s1, "sub/thesis-final.md", &sb.0.join("bad.md"), true).unwrap_err();
+    assert_eq!(nested_err.code, ERR_ENOENT);
+
+    let _mark = DatalessTestMark::mark(&snap_file);
+    let dl_err = export_file_with_vault(&new_path, Some(&vault), &s1, "thesis-final.md", &sb.0.join("dl.md"), true).unwrap_err();
+    assert!(dl_err.code == ERR_EINVAL && dl_err.message.contains("iCloud"), "{}", dl_err.message);
+    drop(_mark);
+
+    // Multi-file masquerade in a SingleFile snapshot tree must be rejected.
+    let decoy = s1_tree.join("decoy.md");
+    fs::write(&decoy, b"decoy\n").unwrap();
+    let multi_err = export_file_with_vault(&new_path, Some(&vault), &s1, "thesis-final.md", &sb.0.join("multi.md"), true).unwrap_err();
+    assert_eq!(multi_err.code, ERR_EINVAL, "multi-file fallback must be rejected: {}", multi_err.message);
+    fs::remove_file(&decoy).unwrap();
+
+    // Mixed symlink + decoy entry in a SingleFile snapshot tree must also be rejected.
+    let link = s1_tree.join("00-link.md");
+    std::os::unix::fs::symlink("/etc/hosts", &link).unwrap();
+    let mix_err = export_file_with_vault(&new_path, Some(&vault), &s1, "thesis-final.md", &sb.0.join("mix.md"), true).unwrap_err();
+    assert_eq!(mix_err.code, ERR_EINVAL, "symlink+decoy fallback must be rejected: {}", mix_err.message);
+    fs::remove_file(&link).unwrap();
+    assert!(!sb.0.join("multi.md").exists() && !sb.0.join("mix.md").exists());
 }
