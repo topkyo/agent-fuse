@@ -2,7 +2,7 @@
 
 **English** | **[简体中文](./README.zh-CN.md)** · **[Website](https://agentfuse.topkyo.dev/)** · **[Contributing](./CONTRIBUTING.md)** · **[Security](./SECURITY.md)**
 
-**Local APFS undo for Mac folders, docs, and AI agents: 0-byte snapshots, in-place restore, opt-in hooks, and a process-group circuit breaker.**
+**10x APFS Parallel Space for Mac folders, docs, and dirty repos: 0 extra bytes upfront (storing only what changes), millisecond in-place switch &amp; restore, opt-in hooks, and an agent process-group kill switch.**
 
 ![AgentFuse Native AppKit Control Window & Timeline Drawer](./assets/app-preview-en.png)
 

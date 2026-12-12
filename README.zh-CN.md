@@ -2,7 +2,7 @@
 
 **[English](./README.md)** | **简体中文** · **[官网](https://agentfuse.topkyo.dev/zh/)** · **[参与贡献](./CONTRIBUTING.md)** · **[安全策略](./SECURITY.md)**
 
-**macOS 文件夹、重要文档与 AI 智能体的本地 APFS 后悔药：零字节快照、原位恢复、可选挂载钩子与失控进程组熔断。**
+**Mac 文件夹、重要文档与 AI 脏仓库的 10× APFS 平行空间：每版起步 0 字节（只占改动部分）、毫秒级原位切换与恢复、可选钩子与失控 Agent 进程组熔断。**
 
 ![AgentFuse 原生 AppKit 主控窗口与平行空间时间轴](./assets/app-preview.png)
 
