@@ -4,9 +4,9 @@
 
 **macOS 文件夹、重要文档与 AI 智能体的本地 APFS 后悔药：零字节快照、原位恢复、可选挂载钩子与失控进程组熔断。**
 
-![AgentFuse 原生 AppKit 主控窗口与 ⌘Y 图形化时间轴](./assets/app-preview.png)
+![AgentFuse 原生 AppKit 主控窗口与平行空间时间轴](./assets/app-preview.png)
 
-![agent-fuse 5秒冲突与原位恢复流程](./assets/conflict-demo.svg)
+![agent-fuse 冲突与原位恢复流程](./assets/conflict-demo.svg)
 
 > 代码可以重新生成，但调了半天的本地运行状态、未追踪测试数据、配置文件，以及重要设计稿和论文重来不起。内置检查点管不住子 Shell 命令，`git checkout` 救不回未追踪文件，文档关闭或覆盖后 `Command+Z` 也已失效。**`afuse` 调用 macOS APFS `clonefile(2)` 为任意文件夹、脏仓库或单个文件留底（`t=0` 新增 `0 Bytes`），发现失控子进程组即刻熔断，并在保留根目录 `cwd` Inode 不变的前提下原位恢复整仓或单文件（142 个文件删光后约 72 ms，命令行中位数）。**
 
@@ -15,7 +15,7 @@ $ afuse guard --max-delete 5 --auto-rollback -- sh -c 'rm -rf src/*'
 ⚡️ FUSE TRIPPED (deleted_entries >= max_delete=5)
    ├─ Process group frozen & reaped (SIGSTOP -> SIGKILL -pgid)
    ├─ Dirty workspace restored in 71.50 ms (142 files · 0 B CoW at t=0)
-   └─ Root Inode PRESERVED | Merkle SHA-256 Recovery Receipt VERIFIED
+   └─ Root Inode PRESERVED | Merkle SHA-256 receipt VERIFIED
 ```
 
 ---
@@ -95,7 +95,7 @@ afuse hook zsh                # 覆盖 claude|cursor-agent|codex|aider|gemini|op
 afuse hook claude
 afuse hook uninstall          # 默认只读扫描预览（传入 --apply 自动备份 .afuse-bak-<ts> 后移除 Zsh 块）
 
-# 7. 隐私脱敏体检与按需手动 SHA-256 校验自更新（零后台静默联网轮询）
+# 7. 隐私脱敏体检与按需手动 SHA-256 校验自更新（命令行仅在手动执行 upgrade 时连接 GitHub）
 afuse doctor [--json] [<DIR>] # 检查 APFS 卷、clonefile(2) 与保险库权限（输出不含用户名与绝对路径）
 afuse upgrade --check         # 仅在手动执行时查询 GitHub Releases 新版本；去掉 --check 执行原子替换升级
 ```
@@ -109,17 +109,17 @@ afuse upgrade --check         # 仅在手动执行时查询 GitHub Releases 新�
 
 需要零配置成本的原生 macOS 桌面级守护壳（原生 AppKit + QuartzCore + CoreGraphics Swift，单模块严格 `< 400` 行，主壳 `< 1.5 MiB`，双架构 DMG `< 5 MiB` / 单架构 `~2.7 MiB`，冷启动 `< 90 ms`，双仓静默守护 CPU 占用 `< 0.3%`（`5.36 ms` / 2s））？
 
-- **原生菜单栏与 `500×410` ⇄ `720×472` 图形化时间轴抽屉（`⌘Y`）**：支持拖入无 `.git` 普通文件夹或单文件，按 `⌘Y`（或点击「时间轴」）平滑展开 `720×472` 图形化垂直时间轨 + `RestorePlan` 动作导向恢复双栏，支持单文件行内 `[还原]` / `[移除]`；「帮助与诊断」内含 **5 秒安全演练** 与 **简体中文 / English** 实时切换。
-- **后台零干扰守护与废纸篓 TCC 自动收敛**：支持最多 `200` 个独立目标并发守护（Pro 多目标，含桌面、文稿、下载目录子项），单文件同级互不干扰、移动/重命名自动跟随，窗口一级菜单直达「登录时打开」，同 Inode 废纸篓副本自动清零并在未授完全磁盘访问权限时自动退休已手动清空的 `ENOENT`/`ESTALE` 条目（同步提供一键「忽略废纸篓提醒」出口）。
-- **v0.6.7 里程碑固定、独立副本与保留快照解绑**：在时间轴任一快照上右键即可「固定里程碑」「编辑备注…」「导出独立副本…」（导出到同一块磁盘上的独立文件夹），按 `⇧⌘S` 创建命名快照；停止保护时可选「移除守护（保留快照）」，日后重新添加同一目录即可接上全部历史。自动快照按 8 周分层留存自动瘦身；若有仅存 iCloud 云端、未下载到本机的文件被跳过，主窗口会显示橙色提示。
-- **隐私脱敏「APFS 原位恢复凭证」（`1200×630` PNG）与离线反馈分流**：恢复瞬间展示耗时与 Merkle 校验状态，不自动改写系统剪贴板，提供一键**复制凭证图**、分享至 `𝕏` / `微信` 及导出 PNG；内置离线「反馈问题与支持…」双通道弹窗，技术问题一键复制脱敏 `afuse doctor` 摘要前往 GitHub Issues，订单与 14 天退款直连 `support@topkyo.dev`（严禁公开粘贴授权码）。
-- **签名校验更新与终身买断授权**：免费版永久守护 `1` 个目标；Pro 版一次买断（国内专享约 `¥98` / `$13.50 USD`，国际 `$19` USD，均经 Creem.io 结算，支持支付宝、国际卡、Apple Pay、Google Pay 免登录直付并附合规发票；付款后 1 分钟内由 `license@topkyo.dev` 自动邮件发送 `AFUSE1...` 离线激活码，未收到请查垃圾箱），离线解锁最多 `200` 个独立目标并发守护与最多 `3` 台本人 Mac，支持 SHA-256 与签名校验的按需更新与 14 天退款保障。访问 [官方主页 agentfuse.topkyo.dev/zh/](https://agentfuse.topkyo.dev/zh/) 或 [下载通用 DMG](https://github.com/topkyo/agent-fuse/releases/latest)；订单、发码与退款请私密邮件联系 `support@topkyo.dev`。
+- **原生菜单栏与可自由缩放的单一主窗口**：主窗口默认 `880×600`（最小 `760×520`），可拖动自由缩放，重启后记住你选的尺寸；左侧时间轴与右侧「平行空间」舞台始终并排显示。支持拖入无 `.git` 普通文件夹或单文件，垂直时间轨 + `RestorePlan` 动作导向恢复双栏支持单文件行内 `[还原]` / `[移除]`，并支持 **简体中文 / English** 实时切换。
+- **后台零干扰守护与废纸篓 TCC 自动收敛**：支持最多 `200` 个独立目标并发守护（Pro 多目标，含桌面、文稿、下载目录子项），单文件同级互不干扰、移动/重命名自动跟随，首屏提供「登录时自动在后台守护」勾选框（默认勾选；App 移动或升级后，下次启动时登录项自动修正路径），同 Inode 废纸篓副本自动清零并在未授完全磁盘访问权限时自动退休已手动清空的 `ENOENT`/`ESTALE` 条目（同步提供一键「忽略废纸篓提醒」出口）。
+- **v0.6.7 里程碑固定、独立副本与保留快照解绑**：在时间轴任一快照上右键即可「固定里程碑」「编辑备注…」「导出独立副本…」（导出到同一块磁盘上的独立文件夹），按 `⌘S`（「保存新版本…」）创建命名快照；停止保护时可选「移除守护（保留快照）」，日后重新添加同一目录即可接上全部历史。自动快照按 8 周分层留存自动瘦身；若有仅存 iCloud 云端、未下载到本机的文件被跳过，主窗口会显示橙色提示。
+- **顶部恢复横幅、一键切回与离线反馈分流**：每次恢复都在窗口顶部给出绿色横幅「已恢复 N 个文件（X ms）· 恢复前状态已自动留底」，附「切回刚才版本」按钮，可把目录退回恢复前一刻的状态（来自 `auto:pre-restore` 快照）；不自动改写系统剪贴板；内置离线「反馈问题与支持…」双通道弹窗，技术问题一键复制脱敏 `afuse doctor` 摘要前往 GitHub Issues，订单与 14 天退款直连 `support@topkyo.dev`（严禁公开粘贴授权码）。
+- **签名校验更新与终身买断授权**：免费版永久守护 `1` 个目标；Pro 版一次买断（国内专享约 `¥98` / `$13.50 USD`，国际 `$19` USD，均经 Creem.io 结算，支持支付宝、国际卡、Apple Pay、Google Pay 免登录直付并附合规发票；付款后 1 分钟内由 `license@topkyo.dev` 自动邮件发送 `AFUSE1...` 离线激活码，未收到请查垃圾箱），离线解锁最多 `200` 个独立目标并发守护与最多 `3` 台本人 Mac；App 每 24 小时向 GitHub Releases 查询一次新版，有新版时顶部横幅提供「一键升级并重启」，安装前先过 SHA-256 与代码签名校验（可在设置关闭自动检查）；享 14 天退款保障。访问 [官方主页 agentfuse.topkyo.dev/zh/](https://agentfuse.topkyo.dev/zh/) 或 [下载通用 DMG](https://github.com/topkyo/agent-fuse/releases/latest)；订单、发码与退款请私密邮件联系 `support@topkyo.dev`。
 
 ---
 
 ## 安全架构、双轨签名与免责声明
 
-- **纯本地架构与零遥测铁律**：所有快照仅存于同卷外部隔离保险库（`~/.agent-fuse/vault.noindex/<name>-<hash>`，权限 `0700`，排除 Spotlight 索引，内置自吞噬防御以及 `/`、`$HOME`、系统路径与桌面/文稿/下载顶级容器和符号链接拦截；允许守护其内部的具体子目录或单文件）。启动与后台运行期间发起 `0` 次网络请求；`afuse upgrade` 仅在用户手动触发时连接 GitHub Releases，并强制校验压缩包 SHA-256 摘要后执行原子替换。详见 [`SECURITY.md`](./SECURITY.md)。
+- **纯本地架构与零遥测铁律**：所有快照仅存于同卷外部隔离保险库（`~/.agent-fuse/vault.noindex/<name>-<hash>`，权限 `0700`，排除 Spotlight 索引，内置自吞噬防御以及 `/`、`$HOME`、系统路径与桌面/文稿/下载顶级容器和符号链接拦截；允许守护其内部的具体子目录或单文件）。零遥测、零文件上传。`afuse` 命令行不会自行联网，`afuse upgrade` 仅在用户手动触发时连接 GitHub Releases；桌面端仅每 24 小时检查一次 GitHub 官方更新（可在设置关闭），授权校验 100% 离线。两条更新路径都先强制校验 SHA-256 摘要再执行原子替换。详见 [`SECURITY.md`](./SECURITY.md)。
 - **macOS Gatekeeper 安装说明**：在切换至 Apple Developer ID 公证证书前，推荐使用 `brew tap topkyo/tap && brew trust topkyo/tap && brew install --cask agent-fuse && xattr -dr com.apple.quarantine /Applications/AgentFuse.app` 一行安装（Homebrew 7 已移除 `--no-quarantine`，并要求先信任第三方 tap）；若手动下载 `.dmg` 拖入 `/Applications`，首次运行前请执行一次 `xattr -cr /Applications/AgentFuse.app`。
 - **免责声明**：`agent-fuse` 是本地 APFS 工作区辅助恢复工具，按“原样（AS IS）”提供，不附带任何明示或暗示担保。核心代码资产请务必保持异地 Git 远端备份。
 
@@ -141,7 +141,7 @@ afuse upgrade --check         # 仅在手动执行时查询 GitHub Releases 新�
    `afuse restore` 先在工作区同卷旁路克隆目标条目，再调用 Darwin 内核 `renamex_np(..., RENAME_SWAP)` 原子交换顶层目录项，始终保留工作区根目录本身的 Inode 不变，因此终端会话与语言服务器（LSP）不会悬空失效。
 4. **手动拖拽 `.dmg` 安装为什么会提示“无法验证开发者”？**
    早期版本在启用 Apple Developer ID 公证前采用本地 Ad-hoc 签名。使用 `brew tap topkyo/tap && brew trust topkyo/tap && brew install --cask agent-fuse && xattr -dr com.apple.quarantine /Applications/AgentFuse.app` 一行安装，或在拖入 `/Applications` 后执行一次 `xattr -cr /Applications/AgentFuse.app`。
-5. **`afuse` 会在后台偷偷联网检查更新吗？自动快照会把硬盘塞满吗？**
-   均不会。启动与守护全程 `0` 网络请求，仅在用户手动运行 `afuse upgrade` 或点击菜单“检查更新”时按需查询。自动快照按分层留存自动瘦身（最新 `30` 份 + 近 `7` 天每天 `1` 份 + 近 `8` 周每周 `1` 份），`auto:pre-restore` 恢复前备份按最近 `10` 份滚动保留，手动与已固定的快照保留到你运行 `afuse prune --all` 为止。
+5. **`afuse` 会在后台联网检查更新吗？自动快照会把硬盘塞满吗？**
+   `afuse` 命令行不会：只在你手动运行 `afuse upgrade` 时查询。桌面端每 24 小时向 GitHub Releases 查询一次是否有新版，可在设置里关闭；两者都不发送遥测、不上传文件。硬盘也不会被塞满：自动快照按分层留存自动瘦身（最新 `30` 份 + 近 `7` 天每天 `1` 份 + 近 `8` 周每周 `1` 份），`auto:pre-restore` 恢复前备份按最近 `10` 份滚动保留，手动与已固定的快照保留到你运行 `afuse prune --all` 为止。
 6. **社区免费版与 AgentFuse Pro 终身买断版（国内专享约 `¥98` / `$13.50 USD`，国际 `$19` USD · Creem.io）有何区别？**
-   `afuse` 命令行内核采用 MIT 协议完全免费开源（`$0`）。桌面端免费版可永久守护 `1` 个活跃目标（普通目录或单文件），完整开放 `⌘Y` 图形化时间轴与单文件恢复且无试用倒计时。AgentFuse Pro 一次买断（国内专享约 `¥98` / `$13.50 USD`，国际 `$19` USD，均通过 Creem.io 支持支付宝、国际卡、Apple Pay 与企业报销发票，付款后 1 分钟内由 `license@topkyo.dev` 自动邮件发码，未收到请查垃圾箱）解锁最多 `200` 个独立目标并发守护，支持至多 `3` 台本人 Mac，采用 100% 离线 `Ed25519` 授权验证。订单、补发或 14 天退款请私密邮件联系 `support@topkyo.dev`。可访问 [官方主页](https://agentfuse.topkyo.dev/zh/)、[GitHub Releases](https://github.com/topkyo/agent-fuse/releases/latest) 或阅读 [`llms.txt`](./llms.txt)。
+   `afuse` 命令行内核采用 MIT 协议完全免费开源（`$0`）。桌面端免费版可永久守护 `1` 个活跃目标（普通目录或单文件），完整开放平行空间时间轴与单文件恢复且无试用倒计时。AgentFuse Pro 一次买断（国内专享约 `¥98` / `$13.50 USD`，国际 `$19` USD，均通过 Creem.io 支持支付宝、国际卡、Apple Pay 与企业报销发票，付款后 1 分钟内由 `license@topkyo.dev` 自动邮件发码，未收到请查垃圾箱）解锁最多 `200` 个独立目标并发守护，支持至多 `3` 台本人 Mac，采用 100% 离线 `Ed25519` 授权验证。订单、补发或 14 天退款请私密邮件联系 `support@topkyo.dev`。可访问 [官方主页](https://agentfuse.topkyo.dev/zh/)、[GitHub Releases](https://github.com/topkyo/agent-fuse/releases/latest) 或阅读 [`llms.txt`](./llms.txt)。

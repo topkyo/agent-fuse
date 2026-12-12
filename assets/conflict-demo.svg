@@ -60,7 +60,7 @@
     <text x="70" y="390" fill="#A7F3D0" font-family="ui-monospace,Menlo,monospace" font-size="11.5">└─ Merkle SHA-256: a94f2c10... VERIFIED | $ ls src/ -> 142</text>
   </g>
 
-  <!-- Right Pane: AgentFuse Control Window + Receipt Card -->
+  <!-- Right Pane: AgentFuse Control Window + Top Banner Status -->
   <rect x="612" y="62" width="548" height="366" rx="12" fill="#0F172A" stroke="#1E293B" stroke-width="1.2"/>
   <rect x="628" y="76" width="516" height="34" rx="8" fill="#162033" stroke="#283548"/>
   <text x="642" y="98" fill="#F8FAFC" font-family="-apple-system,sans-serif" font-size="13" font-weight="700">● AgentFuse Control Window</text>
@@ -83,11 +83,11 @@
   <g class="p3">
     <rect x="628" y="180" width="516" height="202" rx="10" fill="url(#emeraldCard)" stroke="#34D399" stroke-width="1.6"/>
     <rect x="636" y="188" width="500" height="186" rx="6" fill="none" stroke="#34D399" stroke-opacity="0.24"/>
-    <text x="654" y="216" fill="#34D399" font-family="-apple-system,sans-serif" font-size="12" font-weight="700">AGENTFUSE · APFS RECOVERY RECEIPT</text>
+    <text x="654" y="216" fill="#34D399" font-family="-apple-system,sans-serif" font-size="12" font-weight="700">AGENTFUSE · IN-PLACE RESTORE COMPLETE</text>
     <text x="654" y="256" fill="#F8FAFC" font-family="-apple-system,sans-serif" font-size="24" font-weight="800">142 UNCOMMITTED FILES RESTORED</text>
     <text x="654" y="288" fill="#6EE7B7" font-family="ui-monospace,Menlo,monospace" font-size="13">Restored in 71.5 ms · 0 B CoW at t=0 · Merkle Verified</text>
     <line x1="654" y1="306" x2="1118" y2="306" stroke="#34D399" stroke-opacity="0.22"/>
-    <text x="654" y="332" fill="#CBD5E1" font-family="ui-monospace,Menlo,monospace" font-size="11">Receipt #a94f2c10 · Root cwd Inode Preserved · One-Click Copy · Clipboard Untouched</text>
+    <text x="654" y="332" fill="#CBD5E1" font-family="ui-monospace,Menlo,monospace" font-size="11">Top Banner · Switch Back Undo Ready · Root cwd Inode Preserved · Clipboard Untouched</text>
     <text x="654" y="358" fill="#34D399" font-family="-apple-system,sans-serif" font-size="11.5" font-weight="700">Any Folder or Single File · Free 1-Target Forever · $19 One-Time Pro</text>
   </g>
 
