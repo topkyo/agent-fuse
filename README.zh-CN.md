@@ -100,7 +100,7 @@ afuse doctor [--json] [<DIR>] # 检查 APFS 卷、clonefile(2) 与保险库权�
 afuse upgrade --check         # 仅在手动执行时查询 GitHub Releases 新版本；去掉 --check 执行原子替换升级
 ```
 
-自动创建的 `auto:*` 快照按分层留存自动瘦身：保留最新 `30` 份，再为最近 `7` 天每天留 `1` 份、最近 `8` 周每周留 `1` 份（快照所在磁盘剩余不足 `4 GiB` 时只留最新 `30` 份）；高频 `auto:hook:*` 钩子快照保留最新 `20` 份加上述日/周锚点，`auto:pre-restore` 恢复前安全备份按最近 `10` 份滚动保留。设置 `AFUSE_MAX_AUTO_SNAPS=N` 可改为固定上限（`0` 关闭主自动回收）。手动里程碑与用 `afuse pin <id> [-m <备注>]` 固定的快照永不被自动回收，`afuse prune` 默认也会跳过它们，加 `--all` 才会删除。`afuse export <id> --out <目录>` 可把任一快照秒级克隆成同一 APFS 卷上的独立副本；仅存 iCloud 云端、未下载到本机的文件会被跳过并计数，不会被强制下载。快照仅跳过构建/缓存目录（绝不跳过同名普通文件）：保留磁盘上仍在的 `node_modules/`、`.venv/`、`DerivedData/`，仅在同级存在 `Cargo.toml` 时跳过 Rust `target/`，仅在同级存在 `Package.swift` 时跳过 Swift `.build/`（非 Rust 项目的 `src/target/router.py` 等业务目录均完整快照并还原）。所有子命令均支持 `--json` 确定性机器输出；[`SKILL.md`](./SKILL.md)（含 `.claude-plugin`）提供软约束指引，主动命令前拦截请运行 `afuse hook claude`。
+自动创建的 `auto:*` 快照按分层留存自动瘦身：保留最新 `30` 份，再为最近 `7` 天每天留 `1` 份、最近 `8` 周每周留 `1` 份（快照所在磁盘剩余不足 `4 GiB` 时只留最新 `30` 份）；高频 `auto:hook:*` 钩子快照保留最新 `20` 份加上述日/周锚点，`auto:pre-restore` 恢复前安全备份按最近 `10` 份滚动保留。设置 `AFUSE_MAX_AUTO_SNAPS=N` 可改为固定上限（`0` 关闭主自动回收）。手动里程碑与用 `afuse pin <id> [-m <备注>]` 固定的快照永不被自动回收，`afuse prune` 默认也会跳过它们，加 `--all` 才会删除；需要按需清理单份快照时可执行 `afuse delete <id>`。`afuse export <id> [--file <相对路径>] --out <目标路径>` 可把整份快照或指定单个文件秒级克隆成同一 APFS 卷上的独立副本；仅存 iCloud 云端、未下载到本机的文件会被跳过并计数，不会被强制下载。快照仅跳过构建/缓存目录（绝不跳过同名普通文件）：保留磁盘上仍在的 `node_modules/`、`.venv/`、`DerivedData/`，仅在同级存在 `Cargo.toml` 时跳过 Rust `target/`，仅在同级存在 `Package.swift` 时跳过 Swift `.build/`（非 Rust 项目的 `src/target/router.py` 等业务目录均完整快照并还原）。所有子命令均支持 `--json` 确定性机器输出；[`SKILL.md`](./SKILL.md)（含 `.claude-plugin`）提供软约束指引，主动命令前拦截请运行 `afuse hook claude`。
 
 ---
 
@@ -111,7 +111,7 @@ afuse upgrade --check         # 仅在手动执行时查询 GitHub Releases 新�
 
 - **原生菜单栏与可自由缩放的单一主窗口**：主窗口默认 `880×600`（最小 `760×520`），可拖动自由缩放，重启后记住你选的尺寸；左侧时间轴与右侧「平行空间」舞台始终并排显示。支持拖入无 `.git` 普通文件夹或单文件，垂直时间轨 + `RestorePlan` 动作导向恢复双栏支持单文件行内 `[还原]` / `[移除]`，并支持 **简体中文 / English** 实时切换。
 - **后台零干扰守护与废纸篓 TCC 自动收敛**：支持最多 `200` 个独立目标并发守护（Pro 多目标，含桌面、文稿、下载目录子项），单文件同级互不干扰、移动/重命名自动跟随，首屏提供「登录时自动在后台守护」勾选框（默认勾选；App 移动或升级后，下次启动时登录项自动修正路径），同 Inode 废纸篓副本自动清零并在未授完全磁盘访问权限时自动退休已手动清空的 `ENOENT`/`ESTALE` 条目（同步提供一键「忽略废纸篓提醒」出口）。
-- **v0.6.7 里程碑固定、独立副本与保留快照解绑**：在时间轴任一快照上右键即可「固定里程碑」「编辑备注…」「导出独立副本…」（导出到同一块磁盘上的独立文件夹），按 `⌘S`（「保存新版本…」）创建命名快照；停止保护时可选「移除守护（保留快照）」，日后重新添加同一目录即可接上全部历史。自动快照按 8 周分层留存自动瘦身；若有仅存 iCloud 云端、未下载到本机的文件被跳过，主窗口会显示橙色提示。
+- **v0.6.8 平行空间实时预览、多选挑拣恢复与访达服务存档**：在平行空间滚轮切换版本时按空格键即可免选行实时换图预览，并支持勾选多选文件挑拣恢复，或直接通过访达右键菜单里的「服务」（Services）发起存档。在时间轴任一快照上右键即可「固定里程碑」「编辑备注…」「删除快照」「导出独立副本…」（导出到同一块磁盘上的独立副本），按 `⌘S`（「保存新版本…」）创建命名快照；停止保护时可选「移除守护（保留快照）」，日后重新添加同一目录即可接上全部历史。自动快照按 8 周分层留存自动瘦身；若有仅存 iCloud 云端、未下载到本机的文件被跳过，主窗口会显示橙色提示。
 - **顶部恢复横幅、一键切回与离线反馈分流**：每次恢复都在窗口顶部给出绿色横幅「已恢复 N 个文件（X ms）· 恢复前状态已自动留底」，附「切回刚才版本」按钮，可把目录退回恢复前一刻的状态（来自 `auto:pre-restore` 快照）；不自动改写系统剪贴板；内置离线「反馈问题与支持…」双通道弹窗，技术问题一键复制脱敏 `afuse doctor` 摘要前往 GitHub Issues，订单与 14 天退款直连 `support@topkyo.dev`（严禁公开粘贴授权码）。
 - **签名校验更新与终身买断授权**：免费版永久守护 `1` 个目标；Pro 版一次买断（国内专享约 `¥98` / `$13.50 USD`，国际 `$19` USD，均经 Creem.io 结算，支持支付宝、国际卡、Apple Pay、Google Pay 免登录直付并附合规发票；付款后 1 分钟内由 `license@topkyo.dev` 自动邮件发送 `AFUSE1...` 离线激活码，未收到请查垃圾箱），离线解锁最多 `200` 个独立目标并发守护与最多 `3` 台本人 Mac；App 每 24 小时向 GitHub Releases 查询一次新版，有新版时顶部横幅提供「一键升级并重启」，安装前先过 SHA-256 与代码签名校验（可在设置关闭自动检查）；享 14 天退款保障。访问 [官方主页 agentfuse.topkyo.dev/zh/](https://agentfuse.topkyo.dev/zh/) 或 [下载通用 DMG](https://github.com/topkyo/agent-fuse/releases/latest)；订单、发码与退款请私密邮件联系 `support@topkyo.dev`。
 
@@ -119,7 +119,7 @@ afuse upgrade --check         # 仅在手动执行时查询 GitHub Releases 新�
 
 ## 安全架构、双轨签名与免责声明
 
-- **纯本地架构与零遥测铁律**：所有快照仅存于同卷外部隔离保险库（`~/.agent-fuse/vault.noindex/<name>-<hash>`，权限 `0700`，排除 Spotlight 索引，内置自吞噬防御以及 `/`、`$HOME`、系统路径与桌面/文稿/下载顶级容器和符号链接拦截；允许守护其内部的具体子目录或单文件）。零遥测、零文件上传。`afuse` 命令行不会自行联网，`afuse upgrade` 仅在用户手动触发时连接 GitHub Releases；桌面端仅每 24 小时检查一次 GitHub 官方更新（可在设置关闭），授权校验 100% 离线。两条更新路径都先强制校验 SHA-256 摘要再执行原子替换。详见 [`SECURITY.md`](./SECURITY.md)。
+- **纯本地架构与零遥测铁律**：所有快照仅存于同卷外部隔离保险库（`~/.agent-fuse/vault.noindex/<name>-<hash>`，权限 `0700`，排除 Spotlight 索引，内置自吞噬防御以及 `/`、`$HOME`、系统路径、桌面/文稿/下载顶级容器、苹果照片图库（`.photoslibrary`）与符号链接拦截；允许守护其内部的具体子目录或单文件）。零遥测、零文件上传。`afuse` 命令行不会自行联网，`afuse upgrade` 仅在用户手动触发时连接 GitHub Releases；桌面端仅每 24 小时检查一次 GitHub 官方更新（可在设置关闭），授权校验 100% 离线。两条更新路径都先强制校验 SHA-256 摘要再执行原子替换。详见 [`SECURITY.md`](./SECURITY.md)。
 - **macOS Gatekeeper 安装说明**：在切换至 Apple Developer ID 公证证书前，推荐使用 `brew tap topkyo/tap && brew trust topkyo/tap && brew install --cask agent-fuse && xattr -dr com.apple.quarantine /Applications/AgentFuse.app` 一行安装（Homebrew 7 已移除 `--no-quarantine`，并要求先信任第三方 tap）；若手动下载 `.dmg` 拖入 `/Applications`，首次运行前请执行一次 `xattr -cr /Applications/AgentFuse.app`。
 - **免责声明**：`agent-fuse` 是本地 APFS 工作区辅助恢复工具，按“原样（AS IS）”提供，不附带任何明示或暗示担保。核心代码资产请务必保持异地 Git 远端备份。
 
