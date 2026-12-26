@@ -2,6 +2,7 @@ use crate::apfs::{current_euid, force_unlock};
 use crate::diff::diff_snapshot_opts_with_vault;
 use crate::error::{ERR_EINVAL, ERR_ENOENT};
 use crate::fs_guard::HeteroStashGuard;
+use crate::manifest::SnapshotOrigin;
 use crate::prune::prune_unlocked;
 use crate::restore::{
     restore_snapshot_opts_with_vault, restore_snapshot_paths_with_vault,
@@ -167,69 +168,59 @@ fn chmod_0000_snap_and_uchg_selective_restore() {
 }
 
 #[test]
-fn dedup_adjacent_auto_snaps_and_calibrate_legacy_meta() {
+fn versions_saved_by_the_first_releases_still_list_and_come_back() {
     let _lock = ENV_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let _eg = TestEnvGuard::clean(&["AFUSE_MAX_AUTO_SNAPS"]);
-    let sb = ScopedDir::new("rest-legacy");
+    let sb = ScopedDir::new("rest-v05");
     let (ws, vault) = (sb.0.join("ws"), sb.0.join("vault"));
-    fs::create_dir_all(ws.join(".git")).unwrap();
-    fs::write(ws.join(".git/HEAD"), b"ref: refs/heads/main\n").unwrap();
-    fs::write(ws.join("src.rs"), b"v1").unwrap();
-
-    let s1 = create_snapshot_with_vault(&ws, Some(&vault), "tmp1").unwrap();
-    let s2 = create_snapshot_with_vault(&ws, Some(&vault), "tmp2").unwrap();
-    let s3 = create_snapshot_with_vault(&ws, Some(&vault), "tmp3").unwrap();
-    let (_, ws_vault) = prepare_workspace_vault_with(&ws, Some(&vault)).unwrap();
-
-    for (idx, id) in [&s1.id, &s2.id, &s3.id].iter().enumerate() {
-        let mp = ws_vault.join("snapshots").join(id).join("meta.kv");
-        let lbl = if idx == 0 { "label=auto:pro:init" } else { "label=auto:pro:fsevents" };
-        let filtered: Vec<String> = fs::read_to_string(&mp)
-            .unwrap()
-            .lines()
-            .filter(|l| !l.starts_with("project_files="))
-            .map(|l| {
-                if l.starts_with("tree_sha256=") {
-                    "tree_sha256=fast".to_string()
-                } else if l.starts_with("label=") {
-                    lbl.to_string()
-                } else {
-                    l.to_string()
-                }
-            })
-            .collect();
-        fs::write(&mp, filtered.join("\n") + "\n").unwrap();
+    fs::create_dir_all(&ws).unwrap();
+    fs::write(ws.join("a.txt"), b"one").unwrap();
+    let first = create_snapshot_opts_with_vault(&ws, Some(&vault), "draft", true).unwrap();
+    fs::write(ws.join("a.txt"), b"two").unwrap();
+    let auto = create_snapshot_opts_with_vault(&ws, Some(&vault), "auto:pro:init", true).unwrap();
+    let (_, wv) = prepare_workspace_vault_with(&ws, Some(&vault)).unwrap();
+    // v0.5.0 and v0.6.0 wrote no origin line and kept plain lists of file numbers.
+    for id in [&first.id, &auto.id] {
+        let dir = wv.join("snapshots").join(id);
+        let kv = fs::read_to_string(dir.join("meta.kv")).unwrap();
+        let old: String = kv.lines().filter(|l| !l.starts_with("origin=")).map(|l| format!("{l}\n")).collect();
+        assert_ne!(kv, old);
+        fs::write(dir.join("meta.kv"), old).unwrap();
+        fs::rename(dir.join("inode_map.tsv"), dir.join("inodes.txt")).unwrap();
     }
+    fs::rename(wv.join("known_inodes.tsv"), wv.join("retained_inodes.txt")).unwrap();
 
-    let removed = prune_unlocked(&ws_vault, 10, Some("auto:"), 0, false).unwrap().0;
-    assert_eq!(removed, 2);
-    let rem = list_snapshots_unlocked(&ws_vault).unwrap();
-    assert_eq!(rem.len(), 1);
-    assert_eq!(rem[0].project_files, 1);
-    assert!(rem[0].tree_sha256.starts_with("fast:"));
+    let list = list_snapshots_unlocked(&wv).unwrap();
+    let origin = |id: &str| list.iter().find(|m| m.id == id).unwrap().origin;
+    assert!(origin(&first.id) == SnapshotOrigin::Manual && origin(&auto.id) == SnapshotOrigin::Initial);
+    restore_snapshot_with_vault(&ws, Some(&vault), &first.id, true).unwrap();
+    assert_eq!(fs::read(ws.join("a.txt")).unwrap(), b"one");
+}
 
-    let sf = sb.0.join("legacy.txt");
-    fs::write(&sf, b"sf").unwrap();
-    let ssf = create_snapshot_with_vault(&sf, Some(&vault), "auto:pro:init").unwrap();
-    let (_, sf_vault) = prepare_workspace_vault_with(&sf, Some(&vault)).unwrap();
-    let sf_mp = sf_vault.join("snapshots").join(&ssf.id).join("meta.kv");
-    let sf_legacy: Vec<String> = fs::read_to_string(&sf_mp)
-        .unwrap()
-        .lines()
-        .filter(|l| !l.starts_with("project_files="))
-        .map(|l| {
-            if l.starts_with("tree_sha256=") {
-                "tree_sha256=fast".to_string()
-            } else {
-                l.to_string()
-            }
-        })
-        .collect();
-    fs::write(&sf_mp, sf_legacy.join("\n") + "\n").unwrap();
-    let _ = prune_unlocked(&sf_vault, 10, Some("auto:"), 0, false).unwrap();
-    let sf_rem = list_snapshots_unlocked(&sf_vault).unwrap();
-    assert_eq!(sf_rem[0].project_files, 1);
-    assert!(sf_rem[0].tree_sha256.starts_with("fast:"));
+#[test]
+fn dedup_removes_adjacent_identical_auto_snaps() {
+    let _lock = ENV_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    let _eg = TestEnvGuard::clean(&["AFUSE_MAX_AUTO_SNAPS"]);
+    let sb = ScopedDir::new("rest-dedup");
+    let (dir, file, vault) = (sb.0.join("ws"), sb.0.join("one.txt"), sb.0.join("vault"));
+    fs::create_dir_all(dir.join(".git")).unwrap();
+    fs::write(dir.join(".git/HEAD"), b"ref: refs/heads/main\n").unwrap();
+    fs::write(dir.join("src.rs"), b"v1").unwrap();
+    fs::write(&file, b"v1").unwrap();
+    for ws in [&dir, &file] {
+        let ids: Vec<String> =
+            (0..3).map(|i| create_snapshot_with_vault(ws, Some(&vault), &format!("tmp{i}")).unwrap().id).collect();
+        let (_, ws_vault) = prepare_workspace_vault_with(ws, Some(&vault)).unwrap();
+        // Saving already skips identical automatic versions, so relabel three manual ones to get duplicates.
+        for (i, id) in ids.iter().enumerate() {
+            let mp = ws_vault.join("snapshots").join(id).join("meta.kv");
+            let label = if i == 0 { "label=auto:pro:init" } else { "label=auto:pro:fsevents" };
+            fs::write(&mp, fs::read_to_string(&mp).unwrap().replace(&format!("label=tmp{i}"), label)).unwrap();
+        }
+        let removed = prune_unlocked(&ws_vault, 10, Some("auto:"), 0, false).unwrap().0;
+        let left = list_snapshots_unlocked(&ws_vault).unwrap();
+        assert_eq!((removed, left.len(), left[0].project_files), (2, 1, 1), "{}", ws.display());
+    }
 }
 
 #[test]

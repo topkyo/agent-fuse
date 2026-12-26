@@ -2,7 +2,7 @@ use crate::apfs::{force_remove_all, statfs_info};
 use crate::error::AfuseError;
 use crate::manifest::{write_meta, SnapshotMeta, SnapshotOrigin};
 use crate::prune::{
-    cleanup_orphan_snapshots_unlocked, dedup_and_calibrate_history_unlocked, is_primary_snapshot,
+    cleanup_orphan_snapshots_unlocked, dedup_history_unlocked, is_primary_snapshot,
     prune_hetero_backups_unlocked, MAX_HETERO_BACKUPS, ORPHAN_MAX_AGE_SECS,
 };
 use crate::rolling::is_delete_pinned;
@@ -111,7 +111,7 @@ pub(crate) fn enforce_primary_retention_unlocked(ws_vault: &Path) -> Result<(), 
 pub(crate) fn enforce_hook_quota_unlocked(ws_vault: &Path, keep: usize) -> Result<usize, AfuseError> {
     let mut removed = cleanup_orphan_snapshots_unlocked(ws_vault, ORPHAN_MAX_AGE_SECS);
     prune_hetero_backups_unlocked(ws_vault, MAX_HETERO_BACKUPS);
-    removed += dedup_and_calibrate_history_unlocked(ws_vault)?;
+    removed += dedup_history_unlocked(ws_vault)?;
     let all = list_snapshots_unlocked(ws_vault)?;
     let cands = primary_auto_candidates(&all);
     let anchors = if explicit_auto_cap().is_some() { HashSet::new() } else { retained_anchor_ids(ws_vault, &cands) };

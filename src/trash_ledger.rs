@@ -119,30 +119,9 @@ fn read_tsv_map_fill(path: &Path, ledger: &mut BTreeMap<u64, String>, overwrite:
     }
 }
 
-fn read_plain_inodes(path: &Path, out: &mut Vec<u64>, seen: &mut BTreeSet<u64>) {
-    let Ok(raw) = fs::read_to_string(path) else { return };
-    for line in raw.lines() {
-        if let Ok(ino) = line.trim().parse::<u64>() {
-            if ino > 0 && seen.insert(ino) {
-                out.push(ino);
-            }
-        }
-    }
-}
-
 pub(crate) fn load_ledger(ws_vault: &Path) -> BTreeMap<u64, String> {
     let mut ledger = BTreeMap::new();
     read_tsv_map_fill(&ws_vault.join(KNOWN_INODES_FILE), &mut ledger, true);
-    read_tsv_map_fill(&ws_vault.join("latest_inode_map.tsv"), &mut ledger, false);
-    if let Ok(raw) = fs::read_to_string(ws_vault.join("retained_inodes.txt")) {
-        for line in raw.lines() {
-            if let Ok(ino) = line.trim().parse::<u64>() {
-                if ino > 0 {
-                    ledger.entry(ino).or_insert_with(|| ".".to_string());
-                }
-            }
-        }
-    }
     ledger
 }
 
@@ -154,31 +133,18 @@ fn serialize_tsv_entries<'a>(entries: impl Iterator<Item = (u64, &'a str)>) -> S
     buf
 }
 
-fn cleanup_legacy_inode_files(ws_vault: &Path) {
-    for legacy in ["retained_inodes.txt", "latest_inodes.txt", "latest_inode_map.tsv"] {
-        let _ = fs::remove_file(ws_vault.join(legacy));
-    }
-}
-
 fn write_ledger_atomic(ws_vault: &Path, ledger: &BTreeMap<u64, String>) {
     let dst = ws_vault.join(KNOWN_INODES_FILE);
     let tmp = ws_vault.join(format!("{}.tmp.{}", KNOWN_INODES_FILE, std::process::id()));
     let body = serialize_tsv_entries(ledger.iter().map(|(&ino, rel)| (ino, rel.as_str())));
-    let wrote = if fs::write(&tmp, &body).is_ok()
+    let replaced = fs::write(&tmp, &body).is_ok()
         && chmod_nofollow(&tmp, 0o600).is_ok()
-        && fs::rename(&tmp, &dst).is_ok()
-    {
-        true
-    } else {
+        && fs::rename(&tmp, &dst).is_ok();
+    if !replaced {
         let _ = fs::remove_file(&tmp);
-        let ok = fs::write(&dst, body).is_ok();
-        if ok {
+        if fs::write(&dst, body).is_ok() {
             let _ = chmod_nofollow(&dst, 0o600);
         }
-        ok
-    };
-    if wrote {
-        cleanup_legacy_inode_files(ws_vault);
     }
 }
 
@@ -285,7 +251,5 @@ pub(crate) fn collect_all_candidates(
     for (&ino, rel) in &auth {
         if rel != "." && ino > 0 && seen.insert(ino) { cands.push(ino); }
     }
-    read_plain_inodes(&ws_vault.join("latest_inodes.txt"), &mut cands, &mut seen);
-    read_plain_inodes(&snap_dir.join("inodes.txt"), &mut cands, &mut seen);
     (cands, root_cands)
 }

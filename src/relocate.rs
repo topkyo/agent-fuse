@@ -231,12 +231,10 @@ pub fn relocate_workspace_vault_with(
                                 m.file_count = fc;
                                 m.logical_bytes = lb;
                             }
-                        } else if m.tree_sha256 != "fast" {
-                            if let Ok((h, fc, lb, _)) = compute_single_file_manifest(&active_f) {
-                                m.tree_sha256 = h;
-                                m.file_count = fc;
-                                m.logical_bytes = lb;
-                            }
+                        } else if let Ok((h, fc, lb, _)) = compute_single_file_manifest(&active_f) {
+                            m.tree_sha256 = h;
+                            m.file_count = fc;
+                            m.logical_bytes = lb;
                         }
                     }
                 }

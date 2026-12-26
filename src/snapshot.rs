@@ -10,7 +10,7 @@ use crate::manifest::{
 };
 use crate::meta::summarize_project_diff;
 use crate::prune::{
-    dedup_and_calibrate_history_unlocked, enforce_auto_snap_quota_unlocked, is_primary_snapshot,
+    dedup_history_unlocked, enforce_auto_snap_quota_unlocked, is_primary_snapshot,
     snap_tree_fast_fp,
 };
 use crate::rolling::{ACCEPTED_DELETE_LABEL, PRE_DELETE_LABEL};
@@ -203,7 +203,7 @@ pub fn create_snapshot_if_changed_with_vault(
         } else {
             compute_tree_manifest(&ws)?
         };
-        let latest_sha = if latest.tree_sha256 == "fast" || latest.tree_sha256.starts_with("fast:") {
+        let latest_sha = if latest.tree_sha256.starts_with("fast:") {
             let latest_tree = ws_vault.join("snapshots").join(&latest.id).join("tree");
             compute_snap_tree_manifest(&latest_tree, &ws, latest.target_kind)
                 .map(|t| t.0)
@@ -341,7 +341,7 @@ pub(crate) fn create_snapshot_unlocked_full(
     write_meta(&snap_dir.join("meta.kv"), &meta)?;
     snap_cleanup.defuse();
     if meta.label.starts_with("auto:") && is_primary_snapshot(&meta) && meta.label != PRE_DELETE_LABEL {
-        let _ = dedup_and_calibrate_history_unlocked(ws_vault)?;
+        let _ = dedup_history_unlocked(ws_vault)?;
     }
     enforce_auto_snap_quota_unlocked(ws_vault, &meta.label, meta.origin)?;
     Ok(meta)

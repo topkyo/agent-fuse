@@ -129,7 +129,7 @@ mod tests_trash_ledger {
     }
 
     #[test]
-    fn ledger_4_legacy_snapshot_without_inode_map_purges_via_known_inodes() {
+    fn ledger_4_snapshot_without_inode_map_purges_via_known_inodes() {
         let _lock = crate::tests::ENV_LOCK.lock().unwrap_or_else(|p| p.into_inner());
         let (_env, vault, trash, ws) = ScopedEnv::new("legacy-nomap");
         fs::write(ws.join("LICENSE"), b"MIT-legacy\n").unwrap();
@@ -146,7 +146,7 @@ mod tests_trash_ledger {
         fs::rename(ws.join("LICENSE"), &trashed).unwrap();
         let rep = restore_snapshot_paths_with_vault(&ws, Some(&vault), &snap.id, true, &["LICENSE".into()]).unwrap();
         assert_eq!(rep.trash_cleanup, TrashCleanupStatus::Purged);
-        assert!(!trashed.exists(), "legacy snapshot missing inode_map.tsv must still purge via known_inodes.tsv");
+        assert!(!trashed.exists(), "a snapshot missing inode_map.tsv must still purge via known_inodes.tsv");
     }
 
     #[test]

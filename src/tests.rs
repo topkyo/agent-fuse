@@ -137,25 +137,6 @@ impl Drop for ScopedDir {
     }
 
     #[test]
-    fn fast_snap_skips_hashing_and_restore_computes_real_receipt_hash() {
-        let sandbox = ScopedDir::new("fastsnap");
-        let ws = sandbox.0.join("ws");
-        let vault = sandbox.0.join("vault");
-        fs::create_dir_all(ws.join(".git")).unwrap();
-        fs::write(ws.join("app.rs"), b"v1_original").unwrap();
-
-        let snap = create_snapshot_opts_with_vault(&ws, Some(&vault), "auto:pro", true).unwrap();
-        assert!(snap.tree_sha256.starts_with("fast:") && snap.tree_sha256.len() == 69);
-        assert_eq!(snap.file_count, 1);
-
-        fs::write(ws.join("app.rs"), b"v2_mutated").unwrap();
-        let rep = restore_snapshot_with_vault(&ws, Some(&vault), &snap.id, true).unwrap();
-        assert_eq!(rep.tree_sha256.len(), 64);
-        assert_ne!(rep.tree_sha256, "fast");
-        assert_eq!(fs::read_to_string(ws.join("app.rs")).unwrap(), "v1_original");
-    }
-
-    #[test]
     fn prune_label_prefix_preserves_manual_snapshots_and_cleans_orphans() {
         let _lock = ENV_LOCK.lock().unwrap_or_else(|p| p.into_inner());
         let _eg = TestEnvGuard::clean(&["AFUSE_MAX_AUTO_SNAPS"]);
@@ -622,9 +603,10 @@ impl Drop for ScopedDir {
         let fast_meta = create_snapshot_fast(&ws, "auto:pro:fsevents").unwrap();
         assert!(fast_meta.tree_sha256.starts_with("fast:") && fast_meta.tree_sha256.len() == 69);
 
+        assert_eq!(fast_meta.file_count, 1);
+
         fs::remove_file(ws.join("alpha.txt")).unwrap();
         let rep = restore_snapshot_with_vault(&ws, Some(&vault), &fast_meta.id, true).unwrap();
-        assert_ne!(rep.tree_sha256, "fast");
         assert_eq!(rep.tree_sha256.len(), 64);
         let (expected_hash, _, _, _) = compute_tree_manifest(&ws).unwrap();
         assert_eq!(rep.tree_sha256, expected_hash);

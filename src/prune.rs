@@ -1,7 +1,7 @@
 use crate::apfs::force_remove_all;
 use crate::error::{AfuseError, ERR_EINVAL};
 use crate::manifest::{
-    compute_fast_fingerprint, count_project_files, read_verified_snap_meta, write_meta,
+    compute_fast_fingerprint, read_verified_snap_meta,
     SnapshotMeta, SnapshotOrigin,
 };
 use crate::meta::PIN_CONTAINS_DELETED;
@@ -62,43 +62,8 @@ pub(crate) fn snap_tree_fast_fp(ws_vault: &Path, meta: &SnapshotMeta) -> Option<
         .map(|x| x.0)
 }
 
-pub(crate) fn calibrate_legacy_meta_if_needed(snap_dir: &Path, meta: &mut SnapshotMeta) {
-    let meta_p = snap_dir.join("meta.kv");
-    let has_pf = fs::read_to_string(&meta_p)
-        .map(|raw| raw.lines().any(|l| l.starts_with("project_files=")))
-        .unwrap_or(false);
-    if has_pf && meta.tree_sha256 != "fast" {
-        return;
-    }
-    let tree_dir = snap_dir.join("tree");
-    if !fs::symlink_metadata(&tree_dir)
-        .map(|m| !m.file_type().is_symlink() && m.file_type().is_dir())
-        .unwrap_or(false)
-    {
-        return;
-    }
-    let fp_target = if meta.target_kind == TargetKind::SingleFile {
-        find_single_snap_file(Path::new(&meta.workspace), &tree_dir)
-            .unwrap_or_else(|| tree_dir.clone())
-    } else {
-        tree_dir.clone()
-    };
-    meta.project_files = count_project_files(&fp_target, meta.target_kind);
-    if meta.tree_sha256 == "fast" {
-        if let Ok((fp, fc, lb)) = compute_fast_fingerprint(&fp_target, meta.target_kind) {
-            meta.tree_sha256 = fp;
-            meta.file_count = fc;
-            meta.logical_bytes = lb;
-        }
-    }
-    let _ = write_meta(&meta_p, meta);
-}
-
-pub(crate) fn dedup_and_calibrate_history_unlocked(ws_vault: &Path) -> Result<usize, AfuseError> {
-    let mut all = list_snapshots_unlocked(ws_vault)?;
-    for m in &mut all {
-        calibrate_legacy_meta_if_needed(&ws_vault.join("snapshots").join(&m.id), m);
-    }
+pub(crate) fn dedup_history_unlocked(ws_vault: &Path) -> Result<usize, AfuseError> {
+    let all = list_snapshots_unlocked(ws_vault)?;
     let mut prev_fp: Option<String> = None;
     let mut removed = 0usize;
     for m in all {
@@ -208,7 +173,7 @@ pub(crate) fn prune_unlocked(
     };
     prune_hetero_backups_unlocked(ws_vault, hetero_keep);
     if !(keep_latest == 0 && label_prefix.is_none()) {
-        removed += dedup_and_calibrate_history_unlocked(ws_vault)?;
+        removed += dedup_history_unlocked(ws_vault)?;
     }
     let protect_special = keep_latest > 0 && label_prefix == Some("auto:");
     let mut skipped = 0usize;
