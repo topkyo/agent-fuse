@@ -1,6 +1,9 @@
 use crate::adopt::{plan_adoption, AdoptReport};
+use crate::dataless::is_dataless_meta;
 use crate::error::{AfuseError, ERR_ENOENT};
-use crate::vault::{is_ignored_name, validate_workspace_binding_with_vault};
+use crate::family_record::LinkedCopies;
+use crate::file_attr::probably_same;
+use crate::vault::{is_ignored_name, resolve_workspace_vault_recovery, validate_workspace_binding_with_vault};
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -8,6 +11,7 @@ use std::path::{Path, PathBuf};
 
 const MAX_GROUPS: usize = 50;
 const MIN_NAME_OVERLAP_PERCENT: usize = 50;
+const MAX_FILES_SAMPLED: usize = 300;
 /// Longest first, so "修改版" is taken before "版".
 const CJK_MARKS: &[&str] = &[
     "最终版", "最终稿", "修改版", "修改稿", "修订版", "最终", "终稿", "终版", "定稿", "初稿", "完稿", "修改", "修订",
@@ -122,7 +126,24 @@ fn child_names(p: &Path) -> BTreeSet<String> {
 fn look_alike(a: &Path, b: &Path) -> bool {
     let (x, y) = (child_names(a), child_names(b));
     let shared = x.intersection(&y).count();
-    shared > 0 && shared * 100 >= x.len().min(y.len()) * MIN_NAME_OVERLAP_PERCENT
+    shared > 0 && shared * 100 >= x.len().min(y.len()) * MIN_NAME_OVERLAP_PERCENT && share_a_file(a, b, 0, &mut MAX_FILES_SAMPLED.clone())
+}
+
+/// "Lesson 1" and "Lesson 2" hold files of the same names too. Versions of one thing also have a file in common.
+fn share_a_file(a: &Path, b: &Path, depth: usize, budget: &mut usize) -> bool {
+    let (x, y) = (child_names(a), child_names(b));
+    x.intersection(&y).any(|n| {
+        let (p, q) = (a.join(n), b.join(n));
+        let (Ok(m), Ok(k)) = (fs::symlink_metadata(&p), fs::symlink_metadata(&q)) else { return false };
+        if *budget == 0 || is_dataless_meta(&m) || is_dataless_meta(&k) {
+            return false;
+        }
+        if m.is_dir() && k.is_dir() {
+            return depth < 3 && share_a_file(&p, &q, depth + 1, budget);
+        }
+        *budget -= 1;
+        m.is_file() && k.is_file() && m.len() > 0 && m.len() == k.len() && probably_same(&p, &q)
+    })
 }
 
 /// Name of the series when the given items look like versions of one thing, judged by names and contents.
@@ -204,6 +225,12 @@ pub fn scan_for_versions(root: &Path, vault: Option<&Path>, max_depth: usize) ->
         if level.is_empty() || found.len() >= MAX_GROUPS {
             break;
         }
+    }
+    if let Some(any) = found.first().and_then(|g| g.first()) {
+        let own_vault = resolve_workspace_vault_recovery(any, vault)?.1;
+        let copies = LinkedCopies::load(own_vault.parent().unwrap_or(&own_vault));
+        found.iter_mut().for_each(|g| g.retain(|p| !copies.contains(p)));
+        found.retain(|g| g.len() >= 2);
     }
     found.truncate(MAX_GROUPS);
     let mut out: Vec<VersionGroup> = found

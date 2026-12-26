@@ -225,3 +225,21 @@ fn disk_use_now_counts_finder_copies_once() {
     assert!(shared.occupied_bytes < 4 * MB as u64, "shared blocks count once: {}", shared.occupied_bytes);
     assert_eq!(shared.reclaim_bytes, 0, "copies that share blocks free nothing");
 }
+
+#[test]
+fn an_original_edited_during_a_long_merge_stays() {
+    let sb = ScopedDir::new("adopt-late");
+    let (paths, vault) = pile(&sb);
+    let (newest_old, mut edited) = (paths[paths.len() - 2].clone(), false);
+    let total: u64 = plan_adoption(&paths, Some(&vault), true, false, &mut quiet()).unwrap().items.iter().rev().skip(1).map(|i| i.logical_bytes * 2).sum();
+    let r = run_adoption(&paths, Some(&vault), true, &mut |done, _| {
+        if !edited && done * 10 >= total * 9 {
+            fs::write(newest_old.join("刚写的.txt"), "late").unwrap();
+            edited = true;
+        }
+    })
+    .unwrap();
+    let late = &r.items[r.items.len() - 2];
+    assert!(edited && late.snapshot_id.is_some() && late.keep_reasons == ["changed_meanwhile"] && late.reclaim_bytes == 0);
+    assert!(r.items[0].keep_reasons.is_empty());
+}

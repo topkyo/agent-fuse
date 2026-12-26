@@ -1,5 +1,6 @@
 use crate::apfs::{chmod_nofollow, lstat_inode_mode, TMP_SEQ};
 use crate::error::{AfuseError, ERR_EINVAL, ERR_ENOENT};
+use crate::family_record::LinkedCopies;
 use crate::fs_guard::clonefile_readable;
 use crate::manifest::{clone_filtered_tree, compute_fast_fingerprint, count_project_files, write_meta, SnapshotMeta, SnapshotOrigin};
 use crate::prune::cleanup_orphan_snapshots_unlocked;
@@ -67,6 +68,7 @@ fn load_sources(paths: &[PathBuf], vault: Option<&Path>) -> Result<(TargetKind, 
     }
     let mut out: Vec<Source> = Vec::with_capacity(paths.len());
     let mut kind = TargetKind::Directory;
+    let mut copies: Option<LinkedCopies> = None;
     for (i, raw) in paths.iter().enumerate() {
         let v = validate_workspace_binding_with_vault(raw, vault)?;
         if i == 0 {
@@ -92,6 +94,9 @@ fn load_sources(paths: &[PathBuf], vault: Option<&Path>) -> Result<(TargetKind, 
             keep_reasons.push(format!("not_downloaded:{}", walk.not_downloaded));
         }
         let own_vault = resolve_workspace_vault_recovery(&v.canonical_path, vault)?.1;
+        if copies.get_or_insert_with(|| LinkedCopies::load(own_vault.parent().unwrap_or(&own_vault))).contains(&v.canonical_path) {
+            keep_reasons.push("linked_copy".into());
+        }
         if list_snapshots_unlocked(&own_vault).map(|l| !l.is_empty()).unwrap_or(false) {
             keep_reasons.push("has_history".into());
         }
@@ -280,11 +285,13 @@ pub fn run_adoption(
     live_item.snapshot_id = Some(live_snap.id.clone());
     let mut items = vec![live_item];
     let mut next_ms = live_snap.created_ms;
+    let mut stored_as: Vec<(usize, String)> = Vec::new();
     for mut s in sources.into_iter().rev() {
         next_ms = s.item.version_ms.min(next_ms.saturating_sub(1)).max(1);
         match adopt_one(&ws, &ws_vault, &s, kind, next_ms, &mut index, &mut meter) {
-            Ok((id, freed)) => {
+            Ok((id, freed, fp)) => {
                 s.item.snapshot_id = Some(id);
+                stored_as.push((items.len(), fp));
                 s.item.reclaim_bytes = if s.item.keep_reasons.is_empty() { freed } else { 0 };
             }
             Err(e) => {
@@ -293,6 +300,14 @@ pub fn run_adoption(
             }
         }
         items.push(s.item);
+    }
+    // A long merge gives people time to keep working in an original that was already stored.
+    for (at, fp) in stored_as {
+        let item: &mut AdoptItem = &mut items[at];
+        if compute_fast_fingerprint(&item.path, kind).map(|now| now.0 != fp).unwrap_or(true) {
+            item.keep_reasons.push("changed_meanwhile".into());
+            item.reclaim_bytes = 0;
+        }
     }
     items.reverse();
     Ok(finish(kind, items, 0, t0))
@@ -306,7 +321,7 @@ fn adopt_one(
     created_ms: u128,
     index: &mut ContentIndex,
     meter: &mut Meter,
-) -> Result<(String, u64), AfuseError> {
+) -> Result<(String, u64, String), AfuseError> {
     let src = &s.item.path;
     let fp = compute_fast_fingerprint(src, kind)?.0;
     let mut private = private_sizes(&s.walk);
@@ -348,5 +363,5 @@ fn adopt_one(
         return Err(AfuseError::new(ERR_EINVAL, "the original changed while it was being stored; its folder was left alone"));
     }
     // Whatever the original still owns alone is exactly what emptying the Trash gives back.
-    Ok((id, private_sizes(&s.walk).values().sum()))
+    Ok((id, private_sizes(&s.walk).values().sum(), fp))
 }

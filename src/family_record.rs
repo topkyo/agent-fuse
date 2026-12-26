@@ -4,6 +4,7 @@ use crate::unicode_norm::path_eq_casefold_nfd;
 use crate::vault::TargetKind;
 use std::collections::BTreeMap;
 use std::fs;
+use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
 pub const MAX_COPIES_PER_BATCH: usize = 200;
@@ -55,6 +56,21 @@ impl CopyRecord {
             updated_ms: text("updated_ms").parse().unwrap_or(0),
         };
         (rec.id.starts_with("copy-") && rec.path.is_absolute() && !rec.base.is_empty()).then_some(rec)
+    }
+}
+
+/// Every copy that still follows a master, by place and by file number. A copy is work of its own, never an old version.
+pub(crate) struct LinkedCopies(Vec<(PathBuf, u64)>);
+
+impl LinkedCopies {
+    pub(crate) fn load(vault_root: &Path) -> Self {
+        let dirs = |p: PathBuf| fs::read_dir(p).into_iter().flatten().flatten().map(|e| e.path());
+        Self(dirs(vault_root.to_path_buf()).flat_map(|v| dirs(v.join("family/copies"))).filter_map(|p| CopyRecord::read(&p)).map(|r| (r.path, r.ino)).collect())
+    }
+
+    pub(crate) fn contains(&self, p: &Path) -> bool {
+        let ino = fs::symlink_metadata(p).map(|m| m.ino()).unwrap_or(0);
+        self.0.iter().any(|(q, n)| path_eq_casefold_nfd(q, p) || (ino != 0 && *n == ino))
     }
 }
 
