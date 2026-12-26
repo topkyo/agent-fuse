@@ -127,7 +127,7 @@ afuse upgrade --check         # 仅在手动执行时查询 GitHub Releases 新�
 - **收拾旧版本**：拖进一堆 `终稿_v1`、`终稿_v2`，先看清能腾出多少再决定。每一版存好并逐个文件核对后，原来的才移进废纸篓（清空后空间才腾出），随时可以撤销；有文件还没从 iCloud 下载，或含有不会被存的内容时，那一个留在原处并说明原因。
 - **一份母盘，多份副本**：一次复制多份，关系图标出哪几份还是旧的；母盘改了一起更新，副本自己改过的文件不动，某一份不满意可以单独撤销。副本要和母盘在同一块磁盘上。
 - **看以前的、换回去、误删找回**：左边挑一版，右边直接看图和不一样的文件，按空格放大；可以整个换成这一版，也可以只拿一个文件。换之前会先把现在的样子存好，点「撤销」就回来。按 `⌘S` 存一版，访达右键「服务」里也能存。最多同时看着 `200` 个文件夹或文件，改名或移动后自动跟上，App 可在登录后自动在后台看着（默认勾选）。
-- **签名校验更新与终身买断授权**：免费版永久看着 `1` 个文件夹或文件，另可收拾 `1` 组旧版本、每份母盘复制 `2` 份；Pro 版一次买断（国内专享约 `¥98` / `$13.50 USD`，国际 `$19` USD，均经 Creem.io 结算，支持支付宝、国际卡、Apple Pay、Google Pay 免登录直付并附合规发票；付款后 1 分钟内由 `license@topkyo.dev` 自动邮件发送 `AFUSE1...` 离线激活码，未收到请查垃圾箱），离线解锁最多 `200` 个独立目标、不限组数的旧版本收拾与不限份数的副本，支持最多 `3` 台本人 Mac；App 每 24 小时向 GitHub Releases 查询一次新版，有新版时顶部横幅提供「一键升级并重启」，安装前先过 SHA-256 与代码签名校验（可在设置关闭自动检查）；享 14 天退款保障。访问 [官方主页 agentfuse.topkyo.dev/zh/](https://agentfuse.topkyo.dev/zh/) 或 [下载通用 DMG](https://github.com/topkyo/agent-fuse/releases/latest)；订单、发码与退款请私密邮件联系 `support@topkyo.dev`。
+- **应用内升级与终身买断授权**：免费版永久看着 `1` 个文件夹或文件，另可收拾 `1` 组旧版本、每份母盘复制 `2` 份；Pro 版一次买断（国内专享约 `¥98` / `$13.50 USD`，国际 `$19` USD，均经 Creem.io 结算，支持支付宝、国际卡、Apple Pay、Google Pay 免登录直付并附合规发票；付款后 1 分钟内由 `license@topkyo.dev` 自动邮件发送 `AFUSE1...` 离线激活码，未收到请查垃圾箱），离线解锁最多 `200` 个独立目标、不限组数的旧版本收拾与不限份数的副本，支持最多 `3` 台本人 Mac；App 每 24 小时查询一次新版（先查 agentfuse.topkyo.dev，查不到再查 GitHub Releases），有新版时在首页和欢迎页提示，点「升级并重启」即可；安装前用 SHA-256 与代码签名核对文件是否完整（可在设置关闭自动检查）；享 14 天退款保障。访问 [官方主页 agentfuse.topkyo.dev/zh/](https://agentfuse.topkyo.dev/zh/) 或 [下载通用 DMG](https://github.com/topkyo/agent-fuse/releases/latest)；订单、发码与退款请私密邮件联系 `support@topkyo.dev`。
 
 ---
 
@@ -156,6 +156,6 @@ afuse upgrade --check         # 仅在手动执行时查询 GitHub Releases 新�
 4. **手动拖拽 `.dmg` 安装为什么会提示“无法验证开发者”？**
    早期版本在启用 Apple Developer ID 公证前采用本地 Ad-hoc 签名。使用 `brew tap topkyo/tap && brew trust topkyo/tap && brew install --cask agent-fuse && xattr -dr com.apple.quarantine /Applications/AgentFuse.app` 一行安装，或在拖入 `/Applications` 后执行一次 `xattr -cr /Applications/AgentFuse.app`。
 5. **`afuse` 会在后台联网检查更新吗？自动快照会把硬盘塞满吗？**
-   `afuse` 命令行不会：只在你手动运行 `afuse upgrade` 时查询。桌面端每 24 小时向 GitHub Releases 查询一次是否有新版，可在设置里关闭；两者都不发送遥测、不上传文件。硬盘也不会被塞满：自动快照按分层留存自动瘦身（最新 `30` 份 + 近 `7` 天每天 `1` 份 + 近 `8` 周每周 `1` 份），`auto:pre-restore` 恢复前备份按最近 `10` 份滚动保留，手动与已固定的快照保留到你运行 `afuse prune --all` 为止。
+   `afuse` 命令行不会：只在你手动运行 `afuse upgrade` 时查询。桌面端每 24 小时查询一次是否有新版（先查 agentfuse.topkyo.dev，查不到再查 GitHub Releases），可在设置里关闭；两者都不发送遥测、不上传文件。硬盘也不会被塞满：自动快照按分层留存自动瘦身（最新 `30` 份 + 近 `7` 天每天 `1` 份 + 近 `8` 周每周 `1` 份），`auto:pre-restore` 恢复前备份按最近 `10` 份滚动保留，手动与已固定的快照保留到你运行 `afuse prune --all` 为止。
 6. **社区免费版与 AgentFuse Pro 终身买断版（国内专享约 `¥98` / `$13.50 USD`，国际 `$19` USD · Creem.io）有何区别？**
    `afuse` 命令行内核采用 MIT 协议完全免费开源（`$0`）。桌面端免费版可永久看着 `1` 个文件夹或文件，可收拾 `1` 组旧版本、每份母盘复制 `2` 份，完整开放旧版本查看与单文件找回，没有试用倒计时。AgentFuse Pro 一次买断（国内专享约 `¥98` / `$13.50 USD`，国际 `$19` USD，均通过 Creem.io 支持支付宝、国际卡、Apple Pay 与企业报销发票，付款后 1 分钟内由 `license@topkyo.dev` 自动邮件发码，未收到请查垃圾箱）解锁最多 `200` 个独立目标、不限组数的旧版本收拾与不限份数的副本，支持至多 `3` 台本人 Mac，采用 100% 离线 `Ed25519` 授权验证。订单、补发或 14 天退款请私密邮件联系 `support@topkyo.dev`。可访问 [官方主页](https://agentfuse.topkyo.dev/zh/)、[GitHub Releases](https://github.com/topkyo/agent-fuse/releases/latest) 或阅读 [`llms.txt`](./llms.txt)。
