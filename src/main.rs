@@ -1,5 +1,7 @@
+mod cli_adopt;
 mod cli_cmds;
 mod cli_extra;
+mod cli_family;
 mod cli_ops;
 mod cli_upgrade;
 
@@ -21,7 +23,7 @@ fn print_usage() {
            snap [-m <LABEL>] [--fast] [--rolling] [--if-changed]\n\
                                                  Take an APFS CoW workspace snapshot (0 B at t=0)\n\
            list                                  List timeline snapshots (newest first)\n\
-           diff [<SNAP_ID|latest>] [--fast]    Compare dirty workspace against snapshot\n\
+           diff [<SNAP_ID|latest>] [--fast]    Compare workspace against snapshot (--with <ID>: two snapshots)\n\
            restore [<SNAP_ID|latest>] [--fast] [--no-backup] [-- <REL_PATH>...]\n\
                                                  Atomically restore workspace (or selected paths) preserving root Inode\n\
            guard [--max-delete N] [--max-write-mb M] [--poll-ms P] [--auto-rollback] -- <CMD...>\n\
@@ -34,10 +36,17 @@ fn print_usage() {
                                                  Atomically migrate vault history after move/rename\n\
            purge-trash                           Purge stale restored copies remaining in Trash\n\
            doctor [--json] [<DIR>]               Print privacy-safe APFS & vault diagnostics\n\
+           mark <SNAP_ID|latest> [--stage draft|sent|final|none] [--memo <TEXT>]\n\
+                                                 Note how far along a version is\n\
            pin <SNAP_ID|latest> [--off] [-m <NOTE>]\n\
                                                  Pin a snapshot so retention and prune never delete it\n\
            export [<SNAP_ID|latest>] [--file <REL_PATH>] [--readonly] --out <DEST>\n\
                                                  Clone a snapshot folder (same APFS volume) or one old file\n\
+           adopt scan <DIR> | plan <V1> <V2>... | run <V1> <V2>...\n\
+                                                 Turn a pile of old versions into history of the newest one\n\
+           copies add --dir <DIR> --name <A>... | list | preview | update | undo | pull | forget\n\
+                                                 Make copies of a master and keep them up to date\n\
+           space                                 Real disk space taken by saved versions\n\
            delete <SNAP_ID> [--force]            Delete one snapshot by exact id (anchors & last kept unless --force)\n\
            prune --keep <N> [--label-prefix P] [--all]\n\
                                                  Reclaim snapshots (manual & pinned kept unless --all)\n\
@@ -315,7 +324,7 @@ fn main() {
         }
         if matches!(
             tok,
-            "-m" | "--label" | "--label-prefix" | "--keep" | "--min-age-days" | "--out" | "-o" | "--note"
+            "-m" | "--label" | "--label-prefix" | "--keep" | "--min-age-days" | "--out" | "-o" | "--note" | "--name" | "--dir"
                 | "--from" | "--to" | "--ino" | "--home" | "--cwd" | "--tool"
                 | "--max-delete" | "--max-write-mb" | "--poll-ms"
         ) {
@@ -359,7 +368,11 @@ fn main() {
         "prune" if rest.iter().any(|a| a == "--orphans") => cmd_prune_orphans(rest, json),
         "prune" => cli_cmds::cmd_prune(&workspace, rest, json),
         "pin" => cli_extra::cmd_pin(&workspace, rest, json),
+        "mark" => cli_extra::cmd_mark(&workspace, rest, json),
         "export" => cli_extra::cmd_export(&workspace, rest, json),
+        "adopt" => cli_adopt::cmd_adopt(rest, json),
+        "copies" => cli_family::cmd_copies(&workspace, rest, json),
+        "space" => cli_family::cmd_space(&workspace, rest, json),
         "delete" => cli_extra::cmd_delete(&workspace, rest, json),
         "hook" => cli_ops::cmd_hook(workspace, rest, json),
         "guard" => cli_ops::cmd_guard(&workspace, rest, json),

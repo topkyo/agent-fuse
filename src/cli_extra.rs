@@ -1,11 +1,12 @@
 use agent_fuse::{
     delete_snapshot_with_vault, export_file_with_vault, export_snapshot_with_vault, json_escape,
-    parse_prune_args, pin_snapshot_with_vault, prune_snapshots_opts_with_vault,
+    mark_snapshot_with_vault, parse_prune_args, pin_snapshot_with_vault, prune_snapshots_opts_with_vault,
     sanitize_terminal_text, AfuseError,
 };
 use std::path::{Path, PathBuf};
 
 const PIN_USAGE: &str = "USAGE: afuse [--workspace <DIR>] [--json] pin <SNAP_ID|latest> [--off] [-m <NOTE>]";
+const MARK_USAGE: &str = "USAGE: afuse [--workspace <DIR>] [--json] mark <SNAP_ID|latest> [--stage draft|sent|final|none] [--memo <TEXT>]";
 const EXPORT_USAGE: &str = "USAGE: afuse [--workspace <DIR>] [--json] export [<SNAP_ID|latest>] [--file <REL_PATH>] [--readonly] --out <DEST>";
 const DELETE_USAGE: &str = "USAGE: afuse [--workspace <DIR>] [--json] delete <SNAP_ID> [--force]";
 
@@ -57,6 +58,39 @@ pub(crate) fn cmd_pin(workspace: &Path, rest: &[String], mut json: bool) {
             sanitize_terminal_text(&m.id),
             sanitize_terminal_text(&m.label),
             m.note.as_deref().map(|n| format!(" note={}", sanitize_terminal_text(n))).unwrap_or_default()
+        ),
+        Err(e) => crate::emit_error(json, &e),
+    }
+}
+
+pub(crate) fn cmd_mark(workspace: &Path, rest: &[String], mut json: bool) {
+    let (mut target, mut stage, mut memo): (Option<String>, Option<String>, Option<String>) = (None, None, None);
+    let mut i = 0usize;
+    while i < rest.len() {
+        match rest[i].as_str() {
+            "--json" => json = true,
+            "--help" | "-h" => print_usage_and_exit(MARK_USAGE, json),
+            flag @ ("--stage" | "--memo") => {
+                let Some(v) = rest.get(i + 1) else { bad(json, format!("{} requires a value", flag)) };
+                *(if flag == "--stage" { &mut stage } else { &mut memo }) = Some(v.clone());
+                i += 1;
+            }
+            s if s.starts_with('-') => bad(json, format!("unknown mark option '{}'", sanitize_terminal_text(s))),
+            s if target.is_none() => target = Some(s.to_string()),
+            _ => bad(json, "mark accepts exactly one snapshot id".into()),
+        }
+        i += 1;
+    }
+    let Some(target) = target.filter(|_| stage.is_some() || memo.is_some()) else { bad(json, MARK_USAGE.into()) };
+    match mark_snapshot_with_vault(workspace, None, &target, stage.as_deref(), memo.as_deref()) {
+        Ok(m) if json => println!(
+            "{{\"ok\":true,\"id\":\"{}\",\"stage\":{},\"memo\":{}}}",
+            json_escape(&m.id), opt_json(&m.stage), opt_json(&m.memo)
+        ),
+        Ok(m) => println!(
+            "MARKED {} [{}] stage={} memo={}",
+            sanitize_terminal_text(&m.id), sanitize_terminal_text(&m.label),
+            m.stage.as_deref().unwrap_or("none"), sanitize_terminal_text(m.memo.as_deref().unwrap_or(""))
         ),
         Err(e) => crate::emit_error(json, &e),
     }

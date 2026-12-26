@@ -20,13 +20,16 @@
 //! - `dataless`: iCloud `SF_DATALESS` placeholder detection; snapshots skip and count them, restore keeps them in place.
 //! - `export`: Same-APFS-volume `clonefile` export of a snapshot to a new folder outside the guarded workspace,
 //!   plus `--file` single regular-file export (no symlink/dataless follow, optional 0400 readonly, <= 512 MiB cross-volume copy).
-//! - `delete`: Exact-id single snapshot deletion that spares rescue anchors and the last snapshot unless forced.
+//! - `delete`: Exact-id single snapshot deletion that spares rescue anchors and the last snapshot unless forced; `lineage`: which saved version each one grew from, stage & memo marks, two-version compare.
 //! - `hook_json` / `hook_config` / `hook`: Opt-in zsh preexec & Claude Code PreToolUse auto-snap.
 //! - `guard` / `guard_probe`: Isolated process-group fuse tripping on runaway deletes, renames, write spikes or truncation spikes.
 //! - `doctor`: Privacy-safe offline APFS & vault health diagnostics.
 //! - `upgrade_json` / `upgrade_verify` / `upgrade_tar` / `upgrade`: Opt-in release check, tar preflight & SHA-256 verified self-upgrade.
-//! - `cli_cmds` / `cli_extra` / `cli_ops` / `cli_upgrade`: CLI subcommand dispatch & structured `--json` formatting.
+//! - `adopt` / `adopt_scan` / `tree_dedup` / `file_attr`: Turn piles of old versions into history of one folder; `family` / `family_record` / `family_push`: copies that follow their master; `space`: real disk cost of versions.
+//! - `cli_cmds` / `cli_extra` / `cli_ops` / `cli_upgrade` / `cli_adopt` / `cli_family`: CLI subcommand dispatch & structured `--json` formatting.
 
+pub mod adopt;
+pub mod adopt_scan;
 pub mod apfs;
 pub mod diff;
 pub mod diff_rename;
@@ -35,12 +38,17 @@ pub mod error;
 pub mod export;
 pub mod dataless;
 pub mod delete;
+pub mod family;
+pub mod family_push;
+mod family_record;
+pub(crate) mod file_attr;
 pub(crate) mod fs_guard;
 pub mod guard;
 mod guard_probe;
 pub mod hook;
 pub mod hook_config;
 pub mod hook_json;
+pub mod lineage;
 pub mod manifest;
 mod meta;
 pub mod prune;
@@ -53,7 +61,9 @@ pub mod restore_tree;
 pub mod rolling;
 pub mod sha256;
 pub mod snapshot;
+pub mod space;
 pub mod trash;
+pub(crate) mod tree_dedup;
 pub(crate) mod trash_ledger;
 pub mod unicode_norm;
 pub mod upgrade;
@@ -64,6 +74,8 @@ pub mod vault;
 pub(crate) mod vault_gc;
 mod vault_policy;
 
+pub use adopt::{plan_adoption, run_adoption, AdoptItem, AdoptReport, MAX_VERSIONS_PER_MERGE};
+pub use adopt_scan::{same_series, scan_for_versions, VersionGroup};
 pub use apfs::{
     clonefile_nofollow, force_remove_all, fsgetpath, lstat_inode_mode, real_home_dir, short_hash,
     statfs_info, StatFsInfo,
@@ -75,6 +87,11 @@ pub use error::{
     AfuseError, ERR_EACCES, ERR_EEXIST, ERR_EINVAL, ERR_ENOENT, ERR_ENOTSUP, ERR_EPERM,
     ERR_USAGE, ERR_EWOULDBLOCK, ERR_EXDEV, EXIT_FUSE_TRIPPED,
 };
+pub use family::{
+    add_copies, forget_copy, list_copies, pull_copy, push_copies, undo_push, AddResult, CopyRecord,
+    CopyState, CopyStatus, PushResult, MAX_COPIES_PER_BATCH,
+};
+pub use family_push::{PushAction, PushPlan};
 pub use guard::{run_guarded_command, run_guarded_command_with_vault, GuardConfig, GuardReport};
 pub use hook::{
     execute_hook_auto_snap, find_git_project_root, find_project_root, is_readonly_bash_command,
@@ -82,6 +99,7 @@ pub use hook::{
     run_zsh_hook_exec, ClaudeHookPayload,
 };
 pub use hook_config::{render_hook_snippet, uninstall_hooks, UninstallAction};
+pub use lineage::{diff_versions_with_vault, is_milestone, mark_snapshot_with_vault, versions_dir};
 pub use manifest::{
     compute_single_file_manifest, compute_tree_manifest, compute_tree_stats_fast, json_escape,
     sanitize_terminal_text, SnapshotMeta, SnapshotOrigin,
@@ -120,6 +138,7 @@ pub use snapshot::{
     create_snapshot_if_changed_with_vault, create_snapshot_opts_with_vault,
     create_snapshot_with_vault, list_snapshots, list_snapshots_with_vault,
 };
+pub use space::{space_use, SpaceUse};
 pub use trash::{allowed_trash_roots, purge_workspace_trash_with_vault, TrashCleanupStatus};
 pub use upgrade::{
     check_for_updates, is_newer_version, is_trusted_github_url, parse_release_json,
@@ -136,11 +155,17 @@ pub use vault::{
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+mod tests_adopt;
+#[cfg(test)]
 mod tests_delete_export;
+#[cfg(test)]
+mod tests_family;
 #[cfg(test)]
 mod tests_guard_hook;
 #[cfg(test)]
 mod tests_invariants;
+#[cfg(test)]
+mod tests_lineage;
 #[cfg(test)]
 mod tests_phase2;
 #[cfg(test)]

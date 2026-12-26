@@ -6,6 +6,7 @@ fn main() {
     let sources = [
         ("src/darwin_shim.c", "darwin_shim.o"),
         ("src/darwin_proc_shim.c", "darwin_proc_shim.o"),
+        ("src/darwin_attr_shim.c", "darwin_attr_shim.o"),
     ];
     let out_dir = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR missing"));
     let lib_path = out_dir.join("libdarwin_shim.a");

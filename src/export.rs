@@ -1,6 +1,7 @@
-use crate::apfs::{clear_immutable_nofollow, clonefile_nofollow, statfs_info, MAX_WALK_DEPTH};
+use crate::apfs::{clear_immutable_nofollow, statfs_info, MAX_WALK_DEPTH};
 use crate::dataless::is_dataless_meta;
 use crate::error::{AfuseError, ERR_EEXIST, ERR_EINVAL, ERR_ENOENT, ERR_EXDEV};
+use crate::fs_guard::clonefile_readable;
 use crate::restore_tree::{find_single_snap_file, validate_rel_restore_path};
 use crate::snapshot::{lock_vault_and_resolve, resolve_snapshot_id};
 use crate::unicode_norm::path_starts_with_casefold_nfd;
@@ -28,7 +29,7 @@ fn exdev(msg: String) -> AfuseError {
     AfuseError::new(ERR_EXDEV, msg)
 }
 
-fn validate_out_path(out_path: &Path, ws: &Path, ws_vault: &Path) -> Result<PathBuf, AfuseError> {
+pub(crate) fn validate_out_path(out_path: &Path, ws: &Path, ws_vault: &Path) -> Result<PathBuf, AfuseError> {
     if fs::symlink_metadata(out_path).is_ok() {
         return Err(AfuseError::new(ERR_EEXIST, format!("export destination already exists: {}", out_path.display())));
     }
@@ -58,7 +59,7 @@ fn validate_out_path(out_path: &Path, ws: &Path, ws_vault: &Path) -> Result<Path
     Ok(canon)
 }
 
-fn unlock_and_count(p: &Path, depth: usize, files: &mut u64) {
+pub(crate) fn unlock_and_count(p: &Path, depth: usize, files: &mut u64) {
     clear_immutable_nofollow(p);
     let Ok(m) = fs::symlink_metadata(p) else { return };
     if m.file_type().is_symlink() || !m.file_type().is_dir() {
@@ -92,7 +93,7 @@ pub fn export_snapshot_with_vault(
         tree
     };
     let t0 = Instant::now();
-    clonefile_nofollow(&src, &dest)?;
+    clonefile_readable(&src, &dest)?;
     let mut file_count = 0u64;
     unlock_and_count(&dest, 0, &mut file_count);
     Ok(ExportReport {
@@ -255,7 +256,7 @@ pub fn export_file_with_vault(
     }
     let t0 = Instant::now();
     if same_volume {
-        clonefile_nofollow(&src, &dest)?;
+        clonefile_readable(&src, &dest)?;
         clear_immutable_nofollow(&dest);
     } else {
         copy_regular_stream(&src, &src_meta, &dest)?;

@@ -93,6 +93,9 @@ pub struct SnapshotMeta {
     pub origin: SnapshotOrigin,
     pub retention_pin: Option<String>,
     pub restored_from_id: Option<String>,
+    pub based_on: Option<String>,
+    pub stage: Option<String>,
+    pub memo: Option<String>,
     pub user_pinned: bool,
     pub note: Option<String>,
     pub dataless_skipped: u64,
@@ -206,7 +209,10 @@ pub(crate) fn write_meta(meta_path: &Path, m: &SnapshotMeta) -> Result<(), Afuse
             content.push('\n');
         }
     }
-    for (key, val) in [("restored_from_id", &m.restored_from_id), ("note", &m.note)] {
+    for (key, val) in [
+        ("restored_from_id", &m.restored_from_id), ("note", &m.note),
+        ("based_on", &m.based_on), ("stage", &m.stage), ("memo", &m.memo),
+    ] {
         let safe = val.as_deref().map(|v| sanitize_meta_value(v).replace('=', "_")).unwrap_or_default();
         if !safe.is_empty() {
             content.push_str(&format!("{}={}\n", key, safe));
@@ -325,6 +331,9 @@ impl SnapshotMeta {
             origin,
             retention_pin: kv.get("retention_pin").filter(|s| !s.is_empty()).cloned(),
             restored_from_id: kv.get("restored_from_id").filter(|s| !s.is_empty()).cloned(),
+            based_on: kv.get("based_on").filter(|s| !s.is_empty()).cloned(),
+            stage: kv.get("stage").filter(|s| !s.is_empty()).cloned(),
+            memo: kv.get("memo").filter(|s| !s.is_empty()).cloned(),
             user_pinned: kv.get("user_pinned").map(|v| v == "1").unwrap_or(false),
             note: kv.get("note").filter(|s| !s.is_empty()).cloned(),
             dataless_skipped: kv.get("dataless_skipped").and_then(|v| v.parse().ok()).unwrap_or(0),

@@ -1,10 +1,10 @@
-# ⚡️ `agent-fuse` (`afuse`) v0.6.8
+# ⚡️ `agent-fuse` (`afuse`) v0.7.0
 
 **English** | **[简体中文](./README.zh-CN.md)** · **[Website](https://agentfuse.topkyo.dev/)** · **[Contributing](./CONTRIBUTING.md)** · **[Security](./SECURITY.md)**
 
-**10x APFS Parallel Space for Mac folders, docs, and dirty repos: 0 extra bytes upfront (storing only what changes), millisecond in-place switch &amp; restore, opt-in hooks, and an agent process-group kill switch.**
+**Keep every version of a project in one Mac folder and switch between them with a click. Fold old version folders into one, make many copies of one master and update them together, and bring back deleted or overwritten files in place. For dirty repos run by AI agents: opt-in hooks and a process-group kill switch.**
 
-![AgentFuse Native AppKit Control Window & Timeline Drawer](./assets/app-preview-en.png)
+![AgentFuse parallel versions: ten versions of one poster in one folder](./assets/app-preview-en.png)
 
 ![agent-fuse Conflict & Recovery Flow](./assets/conflict-demo.svg)
 
@@ -23,8 +23,8 @@ $ afuse guard --max-delete 5 --auto-rollback -- sh -c 'rm -rf src/*'
 ## Install in 10 Seconds (macOS 12+ APFS · `arm64` & `x86_64`)
 
 ```bash
-# Option A (100% MIT Open-Source CLI only, no Rust toolchain): verified Universal v0.6.8 binary into ~/.local/bin
-cd "$(mktemp -d)" && curl -fsSL -O https://github.com/topkyo/agent-fuse/releases/download/v0.6.8/afuse-macos-universal.tar.gz -O https://github.com/topkyo/agent-fuse/releases/download/v0.6.8/SHA256SUMS.txt
+# Option A (100% MIT Open-Source CLI only, no Rust toolchain): verified Universal v0.7.0 binary into ~/.local/bin
+cd "$(mktemp -d)" && curl -fsSL -O https://github.com/topkyo/agent-fuse/releases/download/v0.7.0/afuse-macos-universal.tar.gz -O https://github.com/topkyo/agent-fuse/releases/download/v0.7.0/SHA256SUMS.txt
 shasum -a 256 -c SHA256SUMS.txt --ignore-missing   # must print "afuse-macos-universal.tar.gz: OK"
 mkdir -p ~/.local/bin && tar xzf afuse-macos-universal.tar.gz -C ~/.local/bin && ~/.local/bin/afuse --version
 # Or build from source (zero external Rust crates):
@@ -54,7 +54,7 @@ xattr -cr /Applications/AgentFuse.app
 
 Measured on a **2015 MacBook Pro (`Intel Core i5-5257U`, 8 GB RAM, `macOS 12.7.6` APFS)**:
 
-| Dimension | `git stash -u` | Electron / IDE Checkpoints | **`agent-fuse` (`afuse` v0.6.8)** |
+| Dimension | `git stash -u` | Electron / IDE Checkpoints | **`agent-fuse` (`afuse` v0.7.0)** |
 | :--- | :--- | :--- | :--- |
 | Untracked + dirty files + `.git` guard | Partial / touches `.git` lock | Open IDE buffers only | **Full workspace tree + `.git` 0-byte truncation guard + selective path restore (external `.noindex` vault)** |
 | 142-file snap / restore after `rm -rf` / restore with safety backup | `50–800 ms` | `200–2,000 ms` | **`13.4 ms` / `71.5 ms` / `203 ms` (P95 `18.5` / `86.6` / `220 ms`)** |
@@ -63,7 +63,7 @@ Measured on a **2015 MacBook Pro (`Intel Core i5-5257U`, 8 GB RAM, `macOS 12.7.6
 | Disk allocation at snapshot time (`t=0`) | Object copy | Duplicate copies | **`0 Bytes` CoW (`clonefile(2)`) + 8-week tiered auto-retention (newest `30` + daily + weekly)** |
 | Preserves active shell `cwd` root Inode | Yes | Yes | **Yes (`renamex_np` atomic entry swap)** |
 | Kills runaway subshell & grandchild trees | No | No | **`SIGSTOP` -> `SIGKILL -pgid` full process-group reap + auto-rollback** |
-| Binary / DMG size & peak RAM | N/A | `500 MB+` Electron | **`< 950 KiB` stripped CLI (`2.00 MiB` 1k-file RSS · `1.38 MiB` 64 MiB-file RSS) · `< 5 MiB` Universal DMG (`~2.7 MiB` single-arch)** |
+| Binary / DMG size & peak RAM | N/A | `500 MB+` Electron | **`< 1.3 MiB` per-arch stripped CLI (`2.00 MiB` 1k-file RSS · `1.38 MiB` 64 MiB-file RSS) · `< 5 MiB` Universal DMG (`~2.7 MiB` single-arch)** |
 
 CLI timer (`--json` `elapsed_us`), median of 20 runs after 1 warm-up, measured 2026-12-02 with `afuse 0.6.4` on the machine above while other work was running (load average about 3.5). Snapshot history grows during the run. "Restore after `rm -rf`" restores a tree whose files were all deleted; "with safety backup" restores a partly damaged tree (5% deleted, 1 file overwritten), which first saves the current state as an `auto:pre-restore` snapshot. End-to-end wall clock, including process start and exit, is about 2× these numbers.
 
@@ -75,27 +75,40 @@ CLI timer (`--json` `elapsed_us`), median of 20 runs after 1 warm-up, measured 2
 
 ```bash
 # 1. Take an APFS CoW snapshot (--fast skips SHA-256 read pass; --if-changed deduplicates)
-afuse snap -m "before-refactor"
+afuse snap --fast -m "before-refactor"
 
 # 2. Inspect exact +added / ~modified / -deleted / renamed files against any snapshot
 afuse diff latest
 
+# Mark a version you want to find again, and compare two saved versions
+afuse mark latest --stage sent --memo "Client likes this one"
+afuse diff <SNAP_ID> --with <OTHER_ID>
+
 # 3. Restore whole dirty workspace OR selective single files/paths in-place (keeps root cwd Inode)
-afuse restore latest
+afuse restore --fast latest
 afuse restore latest -- src/auth.rs Cargo.toml
 
 # 4. Wrap any autonomous agent with deletion, bulk shrink/overwrite, disk-spike, and .git 0-byte truncation protection
 afuse guard --max-delete 15 --max-write-mb 256 --auto-rollback -- claude "rewrite auth module"
 
-# 5. Purge same-inode ~/.Trash duplicates after recovery (auto-retires ENOENT/ESTALE emptied entries without FDA)
+# 5. Fold old versions into one: find them, see what you would free, then merge (originals are never deleted)
+afuse adopt scan ~/Documents
+afuse adopt plan Poster_v1 Poster_v2 Poster_v3
+afuse adopt run  Poster_v1 Poster_v2 Poster_v3
+
+# 6. Make many copies of one master (almost no space at first) and update them together; edited files are left alone
+afuse -w ./Master copies add --dir . --name Client1 --name Client2
+afuse -w ./Master copies preview && afuse -w ./Master copies update
+
+# 7. Purge same-inode ~/.Trash duplicates after recovery (auto-retires ENOENT/ESTALE emptied entries without FDA)
 afuse purge-trash --json
 
-# 6. Print opt-in shell / Claude Code PreToolUse hooks (auto-discovers afuse in PATH, ~/.local/bin, or /Applications/AgentFuse.app)
+# 8. Print opt-in shell / Claude Code PreToolUse hooks (auto-discovers afuse in PATH, ~/.local/bin, or /Applications/AgentFuse.app)
 afuse hook zsh                # Matches claude|cursor-agent|codex|aider|gemini|opencode|goose
 afuse hook claude
 afuse hook uninstall          # Read-only dry-run scan (--apply removes Zsh block with .afuse-bak-<ts> backup)
 
-# 7. Diagnostics & opt-in SHA-256 verified self-upgrade (the CLI contacts GitHub only when you run upgrade)
+# 9. Diagnostics & opt-in SHA-256 verified self-upgrade (the CLI contacts GitHub only when you run upgrade)
 afuse doctor [--json] [<DIR>] # Privacy-safe APFS, clonefile(2), and vault diagnostics (zero paths/usernames)
 afuse upgrade --check         # Query GitHub Releases ONLY when explicitly invoked; pass without --check to update
 ```
@@ -107,13 +120,14 @@ Automatic `auto:*` checkpoints use tiered retention: the newest `30`, plus one p
 <a id="agentfuse-pro"></a>
 ## **AgentFuse Pro** Native Menu Bar & Control Window App (`$19` One-Time)
 
-Prefer a zero-friction native macOS desktop shield (pure AppKit + QuartzCore + CoreGraphics Swift, `< 400` LOC per module, `< 1.5 MiB` stripped GUI shell, `< 5 MiB` Universal DMG / `~2.7 MiB` single-arch, `< 90 ms` cold start, `< 0.3%` CPU (`5.36 ms` / 2s) across a 2-repo idle window)?
+Prefer a zero-friction native macOS desktop shield (pure AppKit + QuartzCore + CoreGraphics Swift, `< 400` LOC per module, `< 2.5 MiB` stripped GUI shell, `< 5 MiB` Universal DMG, `< 90 ms` cold start, `< 0.3%` CPU (`5.36 ms` / 2s) across a 2-repo idle window)?
 
-- **Native Menu Bar & One Resizable Main Window**: The main window opens at `880×600` (minimum `760×520`), resizes freely, and remembers your size across relaunch. The sidebar timeline and the Parallel Space stage stay side by side. Drop any plain folder (no `.git` needed) or single file, then use the vertical timeline + `RestorePlan` action preview with inline per-file `[Restore]` / `[Remove]` controls, and switch `English / 简体中文` live.
-- **Continuous Background Guard + Trash TCC Auto-Convergence**: Watches up to `200` independent targets concurrently (Pro multi-target, including sub-items inside `~/Desktop`, `~/Documents`, and `~/Downloads`) with sibling isolation, Move/Rename auto-follow, a **Protect in the background at login** checkbox on the first screen (on by default; the login item repairs its own path after the app moves or updates), and exact-inode `~/.Trash` duplicate cleanup that automatically retires `ENOENT`/`ESTALE` emptied entries even without Full Disk Access (plus a one-click **Dismiss Trash Reminder** action).
-- **v0.6.8 Parallel Space Preview, Cherry-Pick & Finder Services**: In Parallel Space, press `Space` to live-preview files as you scroll across versions without selecting a row, check multiple files to cherry-pick selective restores, and archive folders from the Finder right-click **Services** menu. Right-click any Timeline snapshot to **Pin Milestone**, **Edit Note…**, **Delete Snapshot**, or **Export Copy…** (an independent same-disk copy), press `⌘S` (**Save New Version…**) for a named snapshot, and choose **Keep Snapshots** when you stop protecting a target so adding the same folder back later resumes its full history. Automatic snapshots thin out by an 8-week tiered schedule, and an orange banner tells you when iCloud-only files were skipped because they are not downloaded to this Mac.
-- **Restore Banner with Switch Back & Offline Support Routing**: Every restore ends with a green top banner: `Restored N files (X ms) · Previous state saved`, plus a **Switch Back** button that returns the folder to the state right before the restore (from the `auto:pre-restore` snapshot). The app never touches your clipboard automatically. Help & Diagnostics also has an offline **Report Issue & Support…** dialog that separates public GitHub Issues (auto-copying privacy-safe `afuse doctor` output) from private order/refund email (`support@topkyo.dev`).
-- **Verified In-App Updates & Perpetual `$19` License**: Free Edition protects `1` target forever; Pro (`$19` USD one-time via Creem.io, supporting Cards, Apple Pay, Google Pay, and Company Tax Invoice) unlocks up to `200` independent targets concurrently across `3` Macs offline (`100%` local, key emailed by `license@topkyo.dev` within 1 minute, the app checks GitHub Releases once every 24 hours and shows an **Update & Restart** banner when a new `.dmg` is ready, installing it only after SHA-256 + code signature checks; turn the check off in Settings; 14-day refund). Visit [agentfuse.topkyo.dev](https://agentfuse.topkyo.dev/) or [Download Universal DMG](https://github.com/topkyo/agent-fuse/releases/latest). For private order, key, or refund support, email `support@topkyo.dev`.
+- **A first page that tells you what to do**: fold old versions into one, keep an eye on one folder, or make copies for different people. A built-in sample folder lets you practice first. The main window opens at `880×600` (minimum `760×520`), resizes freely, remembers its size, and switches `English / 简体中文` live.
+- **Parallel versions**: Every version you save with `⌘S` keeps its cover, name, progress mark (Trying Out / Sent / Final) and note. Fly through the covers, press **Switch to This Version**, and the same folder in the same place changes. See them all on the Wall, drag to compare two versions, and follow which version grew from which on the branch map. No limit on versions, also in the Free Edition.
+- **Tidy old versions**: Drop in `Final_v1`, `Final_v2` and friends and see how much you would free before deciding. Originals move to the Trash only after every version is stored and checked file by file (the space comes back when you empty the Trash), and you can undo. A folder with files still in iCloud, or with contents that would not be stored, stays put and the app tells you why.
+- **One master, many copies**: Make several copies in one go and see which ones are behind. Change the master and update them together; files a copy changed itself are left alone, and any single copy can be undone. Copies live on the same disk as the master.
+- **Look back, switch, recover**: Pick an earlier version on the left and see its picture and changed files on the right (`Space` enlarges). Switch the whole folder or take a single file. How things look now is saved first, so **Undo** brings it back. Press `⌘S` to save a version, or use the Finder **Services** menu. Up to `200` folders or files are watched at once, renames and moves are followed, and the app can keep watching in the background after login (on by default).
+- **Verified In-App Updates & Perpetual `$19` License**: Free Edition watches `1` folder or file forever, tidies `1` pile of old versions, and makes `2` copies per master; Pro (`$19` USD one-time via Creem.io, supporting Cards, Apple Pay, Google Pay, and Company Tax Invoice) unlocks up to `200` independent targets, any number of piles and any number of copies across `3` Macs offline (`100%` local, key emailed by `license@topkyo.dev` within 1 minute, the app checks GitHub Releases once every 24 hours and shows an **Update & Restart** banner when a new `.dmg` is ready, installing it only after SHA-256 + code signature checks; turn the check off in Settings; 14-day refund). Visit [agentfuse.topkyo.dev](https://agentfuse.topkyo.dev/) or [Download Universal DMG](https://github.com/topkyo/agent-fuse/releases/latest). For private order, key, or refund support, email `support@topkyo.dev`.
 
 ---
 
@@ -144,4 +158,4 @@ Prefer a zero-friction native macOS desktop shield (pure AppKit + QuartzCore + C
 5. **Does `afuse` phone home for update checks or fill up my disk with automatic snapshots?**
    The `afuse` CLI never checks for updates on its own (`afuse upgrade --check` runs strictly on manual demand). The desktop app asks GitHub Releases once every 24 hours whether a new version exists; turn it off in Settings. Neither sends telemetry or uploads files. Automatic `auto:*` snapshots thin out by tiered retention (newest `30` + daily for `7` days + weekly for `8` weeks), `auto:pre-restore` backups roll at `10`, and manual or pinned snapshots stay until you run `afuse prune --all`.
 6. **What is the difference between the Free Edition and `$19` AgentFuse Pro?**
-   The `afuse` CLI is MIT `$0`. The desktop app watches `1` target (any plain folder or single file) forever on the Free Edition with zero countdown timers and full Parallel Space timeline + per-file restore access. AgentFuse Pro (`$19` USD one-time via Creem.io, supporting Cards, Apple Pay, Google Pay, and Company Tax Invoice) unlocks up to `200` independent targets concurrently across up to `3` Macs with an offline `Ed25519` license key auto-emailed by `license@topkyo.dev` within 1 minute (check Spam/Junk if delayed). For private order, key, or 14-day refund support, email `support@topkyo.dev`. Visit [agentfuse.topkyo.dev](https://agentfuse.topkyo.dev/), download on [GitHub Releases](https://github.com/topkyo/agent-fuse/releases/latest), or read [`llms.txt`](./llms.txt).
+   The `afuse` CLI is MIT `$0`. The desktop Free Edition watches `1` folder or single file forever, tidies `1` pile of old versions, and makes `2` copies per master, with zero countdown timers and full earlier-version browsing + per-file restore access. AgentFuse Pro (`$19` USD one-time via Creem.io, supporting Cards, Apple Pay, Google Pay, and Company Tax Invoice) unlocks up to `200` independent targets concurrently across up to `3` Macs with an offline `Ed25519` license key auto-emailed by `license@topkyo.dev` within 1 minute (check Spam/Junk if delayed). For private order, key, or 14-day refund support, email `support@topkyo.dev`. Visit [agentfuse.topkyo.dev](https://agentfuse.topkyo.dev/), download on [GitHub Releases](https://github.com/topkyo/agent-fuse/releases/latest), or read [`llms.txt`](./llms.txt).

@@ -46,5 +46,6 @@ pub fn delete_snapshot_with_vault(
         }
     }
     atomic_retire_and_remove_vault(&snap_dir)?;
+    crate::lineage::relink_after_delete(&ws_vault, &meta)?;
     Ok(meta)
 }

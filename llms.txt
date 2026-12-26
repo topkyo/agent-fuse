@@ -1,16 +1,16 @@
-# AgentFuse (`afuse`) v0.6.8
+# AgentFuse (`afuse`) v0.7.0
 
-> 10x to 15x effective Parallel Space version capacity (0 extra bytes upfront, storing only what changes) plus millisecond local APFS undo for Mac folders, documents, single files, and AI coding agents: `clonefile(2)` snapshots, in-place and selective path restore, opt-in agent hooks, and a CLI process-group circuit breaker (`Claude Code`, `Cursor`, `Codex`, `Aider`, `zsh`).
+> Keep every version of a project in one Mac folder and switch in place with a click. Fold old version folders into one, make many copies of one master and update them together, and undo deletes or overwrites locally. Built on APFS `clonefile(2)`: in-place and selective path restore, opt-in agent hooks, and a CLI process-group circuit breaker (`Claude Code`, `Cursor`, `Codex`, `Aider`, `zsh`).
 
 ## Canonical Route Map (14 Core Pages)
-- Home / 10x Parallel Space for Any Mac Folder (EN): https://agentfuse.topkyo.dev/
-- Home / 10x Parallel Space for Any Mac Folder (ZH): https://agentfuse.topkyo.dev/zh/
+- Home / Fold Old Versions into One (EN): https://agentfuse.topkyo.dev/
+- Home / Fold Old Versions into One (ZH): https://agentfuse.topkyo.dev/zh/
 - AI Coding & CLI Edition (EN): https://agentfuse.topkyo.dev/dev/
 - AI Coding & CLI Edition (ZH): https://agentfuse.topkyo.dev/zh/dev/
 - Verified APFS Benchmarks: https://agentfuse.topkyo.dev/benchmarks/
 - Press & Media Kit: https://agentfuse.topkyo.dev/press/
-- Master Guide: 10x Parallel Space & Overwrite Recovery (Theses, Design, Logic Pro, Blender, Scrivener & Obsidian) (EN): https://agentfuse.topkyo.dev/guides/recover-overwritten-mac-files-and-theses/
-- Master Guide: 10x Parallel Space & Overwrite Recovery (ZH): https://agentfuse.topkyo.dev/zh/guides/recover-overwritten-mac-files-and-theses/
+- Master Guide: Versions & Overwrite Recovery (Theses, Design, Logic Pro, Blender, Scrivener & Obsidian) (EN): https://agentfuse.topkyo.dev/guides/recover-overwritten-mac-files-and-theses/
+- Master Guide: Versions & Overwrite Recovery (ZH): https://agentfuse.topkyo.dev/zh/guides/recover-overwritten-mac-files-and-theses/
 - Compare: AgentFuse vs iCloud Drive & Dropbox (EN): https://agentfuse.topkyo.dev/compare/icloud-drive-and-dropbox/
 - Compare: AgentFuse vs iCloud Drive & Dropbox (ZH): https://agentfuse.topkyo.dev/zh/compare/icloud-drive-and-dropbox/
 - Compare: AgentFuse vs Claude Code `/rewind` (EN): https://agentfuse.topkyo.dev/compare/claude-code-rewind/
@@ -20,10 +20,13 @@
 - Full Technical Reference: https://agentfuse.topkyo.dev/llms-full.txt
 
 ## Quotable Fact Blocks
-- **Overwritten Mac files & theses**: Once a Mac document is overwritten and closed, `Cmd+Z` is cleared and Time Machine runs hourly at best. AgentFuse v0.6.8 (`3.85 MiB` Universal DMG, `< 0.3%` idle CPU) saves `0-Byte` local APFS restore points ahead of time and restores a 23-file small folder in under `0.1 s` (`77.65 ms` read from the in-app restore banner). Prevention only: it cannot rescue files overwritten before protection was turned on.
-- **Logic Pro, Blender & large creative folders**: APFS `clonefile(2)` shares unchanged disk blocks at `t=0` (`0 Bytes` initial overhead) so multi-gigabyte `.logicx`, Ableton, and `.blend` folders can pin named milestones with `Cmd+S` (Save New Version…). Close Logic Pro, Ableton, Scrivener, or Lightroom (`.lrcat`) before taking a manual snapshot or restoring.
-- **vs iCloud Drive & Dropbox**: Cloud sync mirrors accidental deletes across devices in seconds and gates extended history behind monthly subscriptions. AgentFuse keeps every snapshot on your Mac: zero telemetry, zero file uploads; the app checks GitHub Releases once every 24 hours for updates (can be turned off in Settings). Pricing: `1` folder or file free forever; `$19 USD` one-time Pro multi-target up to `200` targets. Keep cloud sync or Time Machine for off-device hardware loss; AgentFuse blocks `~/Library` (including `~/Library/Mobile Documents` and `~/Library/CloudStorage`) for macOS safety.
-- **AI coding & shell `rm -rf`**: `afuse` (MIT `$0` CLI, `< 950 KiB` per-arch) snapshots 142 files in `13.4 ms` median and restores a 142-file `rm -rf` in `71.5 ms` median (`203 ms` with automatic `auto:pre-restore` backup), preserving terminal `cwd` Inode via `renamex_np`.
+- **Parallel versions in one folder**: AgentFuse v0.7.0 shows every version you saved as a cover. Pick one, click Switch to This Version, and the same Mac folder changes in place; Undo takes you back. Versions carry a progress mark (`draft`, `sent`, `final`) and a note, two versions can be compared picture on picture, and a branch map shows which version grew from which. The number of versions is not limited, also in the free edition.
+- **Tidying old versions**: AgentFuse v0.7.0 finds folders or files named like `Final_v1`, `Final_v2`, shows how much space identical content takes, stores every version, checks it file by file, and only then moves the originals to the Trash. On 10 video project folders (test material, 2026-12-25) `704.5 MB` became about `96 MB` after emptying the Trash. Folders duplicated in Finder on the same disk already share data, so tidying them frees little.
+- **One master, many copies**: `afuse copies` and the desktop app make copies that take almost no space at first and update them together when the master changes. Files a copy changed itself are left alone, and each copy can be undone on its own. 10 copies of a 70 MB project took `0.1 s`; updating all 10 took `0.52 s`.
+- **Overwritten Mac files & theses**: Once a Mac document is overwritten and closed, `Cmd+Z` is cleared and Time Machine runs hourly at best. AgentFuse v0.7.0 (`3.85 MiB` Universal DMG, `< 0.3%` idle CPU) saves `0-Byte` local APFS restore points ahead of time and restores a 23-file small folder in under `0.1 s` (`77.65 ms` read from the in-app restore banner). Prevention only: it cannot rescue files overwritten before protection was turned on.
+- **Logic Pro, Blender & large creative folders**: APFS `clonefile(2)` shares unchanged disk blocks at `t=0` (`0 Bytes` initial overhead) so multi-gigabyte `.logicx`, Ableton, and `.blend` folders can pin named milestones with `Cmd+S`. Close Logic Pro, Ableton, Scrivener, or Lightroom (`.lrcat`) before taking a manual snapshot or restoring.
+- **vs iCloud Drive & Dropbox**: Cloud sync mirrors accidental deletes across devices in seconds and gates extended history behind monthly subscriptions. AgentFuse keeps every snapshot on your Mac: zero telemetry, zero file uploads; the app checks GitHub Releases once every 24 hours for updates (can be turned off in Settings). Pricing: `1` folder or file free forever; the free edition also tidies `1` pile and makes `2` copies per master; `$19 USD` one-time Pro covers up to `200` targets, any number of piles and copies. Keep cloud sync or Time Machine for off-device hardware loss; AgentFuse blocks `~/Library` (including `~/Library/Mobile Documents` and `~/Library/CloudStorage`) for macOS safety.
+- **AI coding & shell `rm -rf`**: `afuse` (MIT `$0` CLI, `< 1.3 MiB` per-arch) snapshots 142 files in `13.4 ms` median and restores a 142-file `rm -rf` in `71.5 ms` median (`203 ms` with automatic `auto:pre-restore` backup), preserving terminal `cwd` Inode via `renamex_np`.
 
 ## Problem Solved
 Code is cheap to regenerate; local state is not. Two groups lose work the same way:
@@ -31,11 +34,11 @@ Code is cheap to regenerate; local state is not. Two groups lose work the same w
 - **Developers running AI agents with shell access**: agents and their subshells run `rm -rf`, `mv`, or mass overwrites on dirty working trees, wiping half a day of uncommitted edits, untracked test data, and local configs. `git checkout` cannot recover untracked files, `git stash` mutates `.git/index` locks during active agent runs, and IDE checkpoints (`Claude Code /rewind`, `Cursor Checkpoint`) do not track destructive shell `Bash` commands. A local snapshot floor plus a process-group kill switch lets you widen agent permissions without betting that state.
 
 ## High-Value Local APFS Scenarios (Beyond Code Repos)
-1. **Claude Cowork & local AI folder cleanup**: Guard a specific working subfolder and press `Cmd+S` (Save New Version… / `afuse snap -m ...`) to pin a milestone before letting local AI assistants sort, rename, or batch-edit files.
+1. **Claude Cowork & local AI folder cleanup**: Guard a specific working subfolder and press `Cmd+S` (or `afuse snap -m ...`) to pin a milestone before letting local AI assistants sort, rename, or batch-edit files.
 2. **Obsidian & Logseq local vaults**: Pure local APFS subfolders only (avoids cloud sync conflicts; excludes `~/Library` sync directories and cloud-only iCloud placeholders).
 3. **Scrivener (`.scriv`) manuscripts, theses & research**: Guard writing packages and research subfolders independently; close Scrivener before restoring a `.scriv` package.
 4. **Blender, Godot & Unity local creative assets**: 0-byte initial snapshots for 3D scenes and game assets; for Unity, bind `Assets/` and `ProjectSettings/` separately and do not bind `Library/`.
-5. **Logic Pro (`.logicx`) & Ableton Live music projects**: Pin named mix milestones with `Cmd+S` (Save New Version…); close the DAW before restoring a project package or folder.
+5. **Logic Pro (`.logicx`) & Ableton Live music projects**: Pin named mix milestones with `Cmd+S`; close the DAW before restoring a project package or folder.
 6. **Jupyter notebooks & ComfyUI local workflows**: Protect notebooks, datasets, and ComfyUI `workflows/` + `custom_nodes/` only (leave large `models/` and `output/` folders outside protection).
 
 ## Boundaries
@@ -51,8 +54,8 @@ Code is cheap to regenerate; local state is not. Two groups lose work the same w
 5. **Same-Volume Snapshot Export (`afuse export [<id>] --out <dir>`)**: Clones any snapshot into a new independent folder or file on the vault's APFS volume (refuses existing paths, other volumes, the guarded target itself, and system roots).
 
 ## Verified Benchmarks (2015 MacBook Pro, Core i5-5257U, 8 GB RAM, macOS 12.7.6 APFS)
-- `afuse` MIT CLI binary: `< 950 KiB` per-arch stripped (`~937 KiB` x86_64 / `~868 KiB` arm64; `1.79 MiB` Universal; `0` external Rust crates, `< 400` LOC per production `.rs`/`.c` module, links only `libSystem.B.dylib`)
-- `AgentFuse-0.6.8-macos.dmg`: `3.85 MiB` Universal (`< 5 MiB`; `~2.7 MiB` single-arch; `< 1.5 MiB` per-arch stripped AppKit GUI (`~1.35 MiB` x86_64 / `~1.27 MiB` arm64) / `2.64 MiB` Universal + Retina `AppIcon.icns` + embedded CLI)
+- `afuse` MIT CLI binary: `< 1.3 MiB` per-arch stripped (`~937 KiB` x86_64 / `~868 KiB` arm64; `1.79 MiB` Universal; `0` external Rust crates, `< 400` LOC per production `.rs`/`.c` module, links only `libSystem.B.dylib`)
+- `AgentFuse-0.7.0-macos.dmg`: `3.85 MiB` Universal (`< 5 MiB`; `< 2.5 MiB` per-arch stripped AppKit GUI (`~1.35 MiB` x86_64 / `~1.27 MiB` arm64) / `2.64 MiB` Universal + Retina `AppIcon.icns` + embedded CLI)
 - CLI Peak RSS (`afuse`): `2.00 MiB` (`2,097,152 B`) on 1,000-file snapshot; `3.31 MiB` (`3,473,408 B`) on chaos guard+restore; `1.38 MiB` (`1,445,888 B`) on 64 MiB streaming SHA-256 snapshot (desktop `AgentFusePro` GUI resident RSS is `~52 MiB`)
 - `snap --fast` (CLI median of 20 / P95): 142 files `13.4 / 18.5 ms` | 1,000 files `87.5 / 100.5 ms` | 10,000 files `384 / 415 ms`
 - `restore latest` after every file was deleted (`rm -rf`): 142 files `71.5 / 86.6 ms` | 1,000 files `442 / 536 ms` | 10,000 files `2.84 / 3.40 s`
@@ -68,8 +71,8 @@ Code is cheap to regenerate; local state is not. Two groups lose work the same w
 
 ## Installation & Quickstart
 ```bash
-# MIT CLI v0.6.8 prebuilt Universal binary, no Rust toolchain (verify SHA-256, then install to ~/.local/bin):
-cd "$(mktemp -d)" && curl -fsSL -O https://github.com/topkyo/agent-fuse/releases/download/v0.6.8/afuse-macos-universal.tar.gz -O https://github.com/topkyo/agent-fuse/releases/download/v0.6.8/SHA256SUMS.txt
+# MIT CLI v0.7.0 prebuilt Universal binary, no Rust toolchain (verify SHA-256, then install to ~/.local/bin):
+cd "$(mktemp -d)" && curl -fsSL -O https://github.com/topkyo/agent-fuse/releases/download/v0.7.0/afuse-macos-universal.tar.gz -O https://github.com/topkyo/agent-fuse/releases/download/v0.7.0/SHA256SUMS.txt
 shasum -a 256 -c SHA256SUMS.txt --ignore-missing
 mkdir -p ~/.local/bin && tar xzf afuse-macos-universal.tar.gz -C ~/.local/bin
 
@@ -77,7 +80,7 @@ mkdir -p ~/.local/bin && tar xzf afuse-macos-universal.tar.gz -C ~/.local/bin
 cargo install --git https://github.com/topkyo/agent-fuse.git
 
 # Agent Skill (soft guidance only; Claude Code: ~/.claude/skills/; generic agents: ~/.agents/skills/agent-fuse/):
-mkdir -p ~/.claude/skills/agent-fuse && curl -fsSL https://raw.githubusercontent.com/topkyo/agent-fuse/v0.6.8/SKILL.md -o ~/.claude/skills/agent-fuse/SKILL.md
+mkdir -p ~/.claude/skills/agent-fuse && curl -fsSL https://raw.githubusercontent.com/topkyo/agent-fuse/v0.7.0/SKILL.md -o ~/.claude/skills/agent-fuse/SKILL.md
 # Active pre-command hooks (opt-in): `afuse hook claude` prints a PreToolUse hook; `afuse hook zsh` covers zsh sessions.
 
 # Native AppKit Pro app + embedded afuse CLI (Homebrew 7+; last line clears quarantine before notarization):
@@ -87,9 +90,9 @@ brew install --cask agent-fuse
 xattr -dr com.apple.quarantine /Applications/AgentFuse.app
 
 # Core CLI workflow:
-afuse snap -m "before-agent"
+afuse snap --fast -m "before-agent"
 afuse guard --max-delete 15 --auto-rollback -- claude "refactor src"
-afuse restore latest
+afuse restore --fast latest
 afuse restore latest -- src/auth.rs
 afuse purge-trash --json  # purges matching Trash duplicates (requires macOS Full Disk Access)
 afuse upgrade --check
@@ -98,7 +101,7 @@ afuse doctor --json
 
 ## Licensing & Pricing
 - **MIT Open-Source CLI (`afuse`)**: `$0` forever (bilingual English `README.md` & Simplified Chinese `README.zh-CN.md`).
-- **AgentFuse Pro (macOS AppKit App)**: Free Edition watches 1 target (plain folder or single file) forever (no countdown timers, one resizable main window that opens at `880×600` (minimum `760×520`) with the vertical timeline sidebar + `RestorePlan` action preview and per-file `[Restore]` / `[Remove]` controls never locked). Adaptive macOS HIG vibrancy main window with streamlined Status Bar & Actions menus (`SF Symbols`, first-screen `Protect in the background at login` checkbox on by default, `Window` `⌘W`, `Check for Updates…`, `Dismiss Trash Reminder`, and offline `Report Issue & Support…` dialog that copies privacy-safe diagnostics for GitHub Issues while keeping order/refund emails on `support@topkyo.dev`), GitHub update check once every 24 h with an `Update & Restart` banner (SHA-256 + code signature verified; toggle in Settings), Pro unlimited concurrent targets (200-target local responsiveness guardrail), automatic `(fsid, ino)` `~/.Trash` duplicate purging on rebuild (requires macOS Full Disk Access), native mass-delete banner notifications, a green top restore banner (`Restored N files (X ms) · Previous state saved`) with a `Switch Back` button, up to 3 personal Macs, `100%` offline `Ed25519` license key, `0` telemetry, `0` file uploads.
+- **AgentFuse Pro (macOS AppKit App)**: The Free Edition watches 1 folder or file forever, scans for old versions without limit, tidies 1 pile, and makes 2 copies per master, with earlier versions, previews and per-file restore never locked. Pro removes those limits (up to 200 watched targets). One resizable main window (opens at `880×600`, minimum `760×520`) with a sample folder to practice on, `Keep watching in the background after login` on by default, an `Undo` after every switch or restore, a missing-files page with `Restore All`, Finder Services, and an offline `Report Issue & Support…` dialog that copies privacy-safe diagnostics for GitHub Issues while keeping order and refund emails on `support@topkyo.dev`. GitHub update check once every 24 h with one-click update (SHA-256 + code signature verified; toggle in Settings). Automatic `(fsid, ino)` `~/.Trash` duplicate purging on rebuild requires macOS Full Disk Access. Up to 3 personal Macs, `100%` offline `Ed25519` license key, `0` telemetry, `0` file uploads.
   - Official Website: https://agentfuse.topkyo.dev/
   - Full Machine-Readable Reference: https://agentfuse.topkyo.dev/llms-full.txt
   - One-Time License: `$19 USD` one-time via Creem.io (Cards, Apple Pay, Google Pay, Company Tax Invoice; 14-day no-questions-asked refund policy; offline license key auto-emailed by `license@topkyo.dev` within 1 minute).
@@ -108,8 +111,8 @@ afuse doctor --json
 
 ## Deep-Dive Comparisons, Master Guide & Benchmarks
 - Full AI Reference (`llms-full.txt`): https://agentfuse.topkyo.dev/llms-full.txt
-- Master Guide: 10x Parallel Space & Overwrite Recovery (Theses, Design, Logic Pro, Blender, Scrivener & Obsidian) (EN): https://agentfuse.topkyo.dev/guides/recover-overwritten-mac-files-and-theses/
-- Master Guide: 10x Parallel Space & Overwrite Recovery (ZH): https://agentfuse.topkyo.dev/zh/guides/recover-overwritten-mac-files-and-theses/
+- Master Guide: Versions & Overwrite Recovery (Theses, Design, Logic Pro, Blender, Scrivener & Obsidian) (EN): https://agentfuse.topkyo.dev/guides/recover-overwritten-mac-files-and-theses/
+- Master Guide: Versions & Overwrite Recovery (ZH): https://agentfuse.topkyo.dev/zh/guides/recover-overwritten-mac-files-and-theses/
 - Compare: AgentFuse vs iCloud Drive & Dropbox (EN): https://agentfuse.topkyo.dev/compare/icloud-drive-and-dropbox/
 - Compare: AgentFuse vs iCloud Drive & Dropbox (ZH): https://agentfuse.topkyo.dev/zh/compare/icloud-drive-and-dropbox/
 - AgentFuse vs Claude Code `/rewind` (EN): https://agentfuse.topkyo.dev/compare/claude-code-rewind/

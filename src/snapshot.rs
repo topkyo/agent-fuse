@@ -42,15 +42,15 @@ pub(crate) fn lock_vault_and_resolve(
     Ok((ws, ws_vault, guard))
 }
 
-struct SnapDirCleanup {
+pub(crate) struct SnapDirCleanup {
     dir: Option<PathBuf>,
 }
 
 impl SnapDirCleanup {
-    fn new(dir: PathBuf) -> Self {
+    pub(crate) fn new(dir: PathBuf) -> Self {
         Self { dir: Some(dir) }
     }
-    fn defuse(&mut self) {
+    pub(crate) fn defuse(&mut self) {
         self.dir = None;
     }
 }
@@ -329,6 +329,9 @@ pub(crate) fn create_snapshot_unlocked_full(
         summary,
         origin,
         retention_pin: None,
+        based_on: crate::lineage::based_on_for_new(&prior, restored_from_id.as_deref()),
+        stage: None,
+        memo: None,
         restored_from_id,
         user_pinned: false,
         note: None,

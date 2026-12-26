@@ -1,6 +1,6 @@
 use agent_fuse::{
-    create_snapshot, create_snapshot_fast_dedup, create_snapshot_if_changed,
-    create_snapshot_rolling, diff_snapshot, diff_snapshot_fast, json_escape, list_snapshots,
+    diff_versions_with_vault, create_snapshot, create_snapshot_fast_dedup, create_snapshot_if_changed,
+    create_snapshot_rolling, diff_snapshot, diff_snapshot_fast, json_escape, list_snapshots, versions_dir,
     restore_snapshot, restore_snapshot_fast,
     restore_snapshot_paths, sanitize_terminal_text, short_hash, validate_workspace_binding,
     AfuseError, RestoreReport,
@@ -12,7 +12,7 @@ fn subcmd_usage(sub: &str) -> &'static str {
     match sub {
         "snap" => "USAGE: afuse [--workspace <DIR>] [--json] snap [-m <LABEL>] [--fast] [--rolling] [--if-changed]",
         "list" => "USAGE: afuse [--workspace <DIR>] [--json] list",
-        "diff" => "USAGE: afuse [--workspace <DIR>] [--json] diff [<SNAP_ID|latest>] [--fast]",
+        "diff" => "USAGE: afuse [--workspace <DIR>] [--json] diff [<SNAP_ID|latest>] [--fast | --with <SNAP_ID>]",
         "restore" => "USAGE: afuse [--workspace <DIR>] [--json] restore [<SNAP_ID|latest>] [--fast] [--no-backup] [-- <REL_PATH>...]",
         "validate" => "USAGE: afuse [--json] validate [<DIR>]",
         "prune" => "USAGE: afuse [--workspace <DIR>] [--json] prune (--keep <N> [--label-prefix <P>] [--all] | --orphans [--min-age-days <D>] [--dry-run])",
@@ -232,15 +232,16 @@ pub(crate) fn cmd_list(workspace: &Path, rest: &[String], mut json: bool) {
                     .map(|m| {
                         let fmt_opt = |o: &Option<String>| o.as_ref().map(|s| format!("\"{}\"", json_escape(s))).unwrap_or_else(|| "null".to_string());
                         format!(
-                            "{{\"id\":\"{}\",\"label\":\"{}\",\"origin\":\"{}\",\"retention_pin\":{},\"restored_from_id\":{},\"user_pinned\":{},\"note\":{},\"dataless_skipped\":{},\"created_ms\":{},\"file_count\":{},\"project_files\":{},\"logical_bytes\":{},\"tree_sha256\":\"{}\",\"elapsed_us\":{},\"summary\":{}}}",
+                            "{{\"id\":\"{}\",\"label\":\"{}\",\"origin\":\"{}\",\"retention_pin\":{},\"restored_from_id\":{},\"based_on\":{},\"stage\":{},\"memo\":{},\"user_pinned\":{},\"note\":{},\"dataless_skipped\":{},\"created_ms\":{},\"file_count\":{},\"project_files\":{},\"logical_bytes\":{},\"tree_sha256\":\"{}\",\"elapsed_us\":{},\"summary\":{}}}",
                             json_escape(&m.id), json_escape(&m.label), m.origin.as_str(),
-                            fmt_opt(&m.retention_pin), fmt_opt(&m.restored_from_id), m.user_pinned, fmt_opt(&m.note), m.dataless_skipped,
+                            fmt_opt(&m.retention_pin), fmt_opt(&m.restored_from_id), fmt_opt(&m.based_on), fmt_opt(&m.stage), fmt_opt(&m.memo), m.user_pinned, fmt_opt(&m.note), m.dataless_skipped,
                             m.created_ms, m.file_count, m.project_files, m.logical_bytes,
                             json_escape(&m.tree_sha256), m.elapsed_us, fmt_opt(&m.summary)
                         )
                     })
                     .collect();
-                println!("{{\"ok\":true,\"snapshots\":[{}]}}", items.join(","));
+                let dir = versions_dir(workspace).map(|d| json_escape(&d.to_string_lossy())).unwrap_or_default();
+                println!("{{\"ok\":true,\"snapshots\":[{}],\"dir\":\"{}\"}}", items.join(","), dir);
             } else if list.is_empty() {
                 println!("No snapshots found for {}", sanitize_terminal_text(&workspace.to_string_lossy()));
             } else {
@@ -262,9 +263,20 @@ pub(crate) fn cmd_diff(workspace: &Path, rest: &[String], mut json: bool) {
     let mut target: Option<String> = None;
     let mut fast = false;
     let mut end_of_opts = false;
+    let mut with: Option<String> = None;
+    let mut want_with = false;
     for a in rest {
+        if want_with {
+            with = Some(a.clone());
+            want_with = false;
+            continue;
+        }
         if !end_of_opts && a == "--" {
             end_of_opts = true;
+            continue;
+        }
+        if !end_of_opts && a == "--with" {
+            want_with = true;
             continue;
         }
         if !end_of_opts && handle_common_sub_flag(a, "diff", &mut json) {
@@ -283,7 +295,14 @@ pub(crate) fn cmd_diff(workspace: &Path, rest: &[String], mut json: bool) {
         target = Some(a.clone());
     }
     let snap_ref = target.as_deref().unwrap_or("latest");
-    let res = if fast { diff_snapshot_fast(workspace, snap_ref) } else { diff_snapshot(workspace, snap_ref) };
+    if want_with {
+        crate::emit_error(json, &AfuseError::new(22, "--with requires a snapshot id"));
+    }
+    let res = match with {
+        Some(other) => diff_versions_with_vault(workspace, None, snap_ref, &other),
+        None if fast => diff_snapshot_fast(workspace, snap_ref),
+        None => diff_snapshot(workspace, snap_ref),
+    };
     match res {
         Ok(d) => {
             if json {
