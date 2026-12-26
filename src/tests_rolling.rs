@@ -3,7 +3,7 @@ use crate::diff_rename::RenamePair;
 use crate::error::ERR_EINVAL;
 use crate::meta::{encode_summary, SnapshotMeta, SnapshotOrigin, PIN_CONTAINS_DELETED};
 use crate::restore::{restore_snapshot_opts_with_vault, restore_snapshot_paths_with_vault};
-use crate::rolling::create_snapshot_rolling_with_vault;
+use crate::rolling::{create_snapshot_rolling_with_vault, ACCEPTED_DELETE_LABEL};
 use crate::snapshot::{
     create_snapshot_fast_dedup_with_vault, create_snapshot_opts_with_vault,
     list_snapshots_with_vault,
@@ -62,6 +62,10 @@ fn rolling_pure_delete_with_git_noise_holds_pins_latest_and_rejects_empty_dir() 
     let err = create_snapshot_rolling_with_vault(&ws, Some(&vault), "auto:pro:fsevents").unwrap_err();
     assert_eq!(err.code, ERR_EINVAL);
     assert!(err.message.contains("empty directory"));
+
+    // "I deleted them" is the user's word, so the empty folder is saved and later checks stay quiet.
+    let emptied = create_snapshot_opts_with_vault(&ws, Some(&vault), ACCEPTED_DELETE_LABEL, true).unwrap();
+    assert_eq!(create_snapshot_rolling_with_vault(&ws, Some(&vault), "auto:pro:fsevents").unwrap().meta.id, emptied.id);
 }
 
 #[test]

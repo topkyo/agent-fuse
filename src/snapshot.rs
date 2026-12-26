@@ -13,7 +13,7 @@ use crate::prune::{
     dedup_and_calibrate_history_unlocked, enforce_auto_snap_quota_unlocked, is_primary_snapshot,
     snap_tree_fast_fp,
 };
-use crate::rolling::PRE_DELETE_LABEL;
+use crate::rolling::{ACCEPTED_DELETE_LABEL, PRE_DELETE_LABEL};
 pub use crate::restore::{
     restore_snapshot, restore_snapshot_paths, restore_snapshot_paths_with_vault,
     restore_snapshot_with_vault, RestoreReport,
@@ -299,6 +299,7 @@ pub(crate) fn create_snapshot_unlocked_full(
     if clean_label.starts_with("auto:")
         && origin != SnapshotOrigin::BeforeRestore
         && clean_label != "auto:pre-restore"
+        && clean_label != ACCEPTED_DELETE_LABEL
         && target_kind == TargetKind::Directory
     {
         let empty_tree = file_count == 0 && prior.iter().any(|m| m.file_count > 0 || m.project_files > 0);

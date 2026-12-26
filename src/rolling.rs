@@ -12,6 +12,8 @@ use crate::vault::{lock_vault, prepare_live_workspace_vault_with, TargetKind};
 use std::path::Path;
 
 pub const PRE_DELETE_LABEL: &str = "auto:pro:pre-delete";
+/// The user said the missing files were deleted on purpose, so even an empty folder is a state worth saving.
+pub(crate) const ACCEPTED_DELETE_LABEL: &str = "auto:pro:accepted-delete";
 pub(crate) const MAX_PRE_DELETE_SNAPS: usize = 10;
 
 #[derive(Debug, Clone)]
@@ -127,7 +129,7 @@ pub fn create_snapshot_rolling_with_vault(
     };
 
     let detail = diff_fast_unlocked(&ws, &ws_vault, latest)?;
-    if label.starts_with("auto:") && label != "auto:pre-restore" {
+    if label.starts_with("auto:") && label != "auto:pre-restore" && latest.label != ACCEPTED_DELETE_LABEL {
         let empty_tree = detail.live_file_count == 0
             && existing
                 .iter()
