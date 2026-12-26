@@ -3,6 +3,7 @@ use crate::error::{AfuseError, ERR_EINVAL};
 use crate::file_attr::same_bytes;
 use crate::fs_guard::{clonefile_readable, prepare_ancestors_writable, UnlockedDirsGuard};
 use crate::tree_dedup::walk_target;
+use crate::unicode_norm::casefold_key;
 use crate::vault::TargetKind;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -57,6 +58,31 @@ impl Side {
 
     fn abs(&self, rel: &Path) -> PathBuf {
         self.single.clone().unwrap_or_else(|| self.root.join(rel))
+    }
+
+    /// Uses the other side's spelling for names the disk treats as the same ("Logo.txt" and "logo.txt"), so that
+    /// renaming only the letter case is never taken for one file gone and another one added.
+    pub(crate) fn respell(&mut self, like: &Side) {
+        let theirs: BTreeMap<String, &PathBuf> = like.entries.keys().filter(|k| !self.entries.contains_key(*k)).map(|k| (casefold_key(k), k)).collect();
+        if theirs.is_empty() {
+            return;
+        }
+        let odd: Vec<(PathBuf, PathBuf)> = self.entries.iter()
+            .filter(|(k, _)| !like.entries.contains_key(*k))
+            .filter_map(|(k, m)| {
+                let to = theirs.get(&casefold_key(k))?;
+                let same_item = fs::symlink_metadata(self.abs(to)).map(|x| x.ino() == m.ino()).unwrap_or(false);
+                same_item.then(|| (k.clone(), (*to).clone()))
+            }).collect();
+        for (from, to) in odd {
+            if let Some(m) = self.entries.remove(&from) {
+                self.entries.insert(to, m);
+            }
+        }
+    }
+
+    fn is_dir(&self, rel: &Path) -> bool {
+        self.entries.get(rel).map(|m| m.file_type().is_dir()).unwrap_or(false)
     }
 
     fn rel_on_disk(&self, rel: &Path) -> PathBuf {
@@ -127,17 +153,29 @@ pub(crate) fn plan_push(base: &Side, next: &Side, copy: &Side, only: Option<&BTr
             plan.changes.push((rel.clone(), PushAction::Delete));
         }
     }
+    keep_folders_with_own_files(&mut plan, next, copy);
     drop_blocked_children(&mut plan, next, copy);
     plan
 }
 
+/// A folder the master turned into a file stays a folder in a copy whose owner put something of their own in it.
+fn keep_folders_with_own_files(plan: &mut PushPlan, next: &Side, copy: &Side) {
+    let going: BTreeSet<&PathBuf> = plan.changes.iter().filter(|c| c.1 == PushAction::Delete).map(|c| &c.0).collect();
+    let stay: Vec<PathBuf> = plan.changes.iter()
+        .filter(|(rel, act)| *act == PushAction::Update && copy.is_dir(rel) && !next.is_dir(rel))
+        .filter(|(rel, _)| copy.entries.keys().any(|k| k != rel && k.starts_with(rel) && !going.contains(k)))
+        .map(|(rel, _)| rel.clone()).collect();
+    plan.changes.retain(|(rel, _)| !stay.iter().any(|s| rel.starts_with(s)));
+    plan.kept.extend(stay.into_iter().map(|rel| (rel, "own_file")));
+}
+
 /// A new file cannot go under a path that the copy keeps as something else.
 fn drop_blocked_children(plan: &mut PushPlan, next: &Side, copy: &Side) {
+    let changing: BTreeSet<PathBuf> = plan.changes.iter().map(|c| c.0.clone()).collect();
     let kept: BTreeSet<PathBuf> = plan.kept.iter().map(|k| k.0.clone()).collect();
     let blocked = |rel: &Path| {
         rel.ancestors().skip(1).any(|a| {
-            kept.contains(a) && !copy.entries.get(a).map(|m| m.file_type().is_dir()).unwrap_or(false)
-                && next.entries.get(a).map(|m| m.file_type().is_dir()).unwrap_or(false)
+            !changing.contains(a) && next.is_dir(a) && !copy.is_dir(a) && (kept.contains(a) || copy.entries.contains_key(a))
         })
     };
     let (stay, go): (Vec<_>, Vec<_>) = plan.changes.drain(..).partition(|(rel, act)| *act == PushAction::Delete || !blocked(rel));
@@ -173,6 +211,15 @@ fn put_file(next: &Side, copy: &Side, rel: &Path) -> Result<(), AfuseError> {
     done
 }
 
+/// Finder leaves its own ".DS_Store" behind in folders that are otherwise empty.
+fn remove_empty_folder(p: &Path) -> bool {
+    if fs::remove_dir(p).is_ok() {
+        return true;
+    }
+    let only_finder = fs::read_dir(p).map(|rd| rd.flatten().all(|e| e.file_name() == ".DS_Store")).unwrap_or(false);
+    only_finder && fs::remove_file(p.join(".DS_Store")).is_ok() && fs::remove_dir(p).is_ok()
+}
+
 fn apply_one(next: &Side, copy: &Side, rel: &Path, act: PushAction) -> Result<bool, AfuseError> {
     let mut guard = UnlockedDirsGuard::new();
     prepare_ancestors_writable(&copy.root, &copy.rel_on_disk(rel), act != PushAction::Delete, &mut guard)?;
@@ -180,7 +227,7 @@ fn apply_one(next: &Side, copy: &Side, rel: &Path, act: PushAction) -> Result<bo
     let folder = |s: &Side| s.entries.get(rel).map(|m| m.file_type().is_dir()).unwrap_or(false);
     match act {
         // A folder goes only when empty, so files the owner added keep it alive.
-        PushAction::Delete if folder(copy) => return Ok(fs::remove_dir(&dest).is_ok()),
+        PushAction::Delete if folder(copy) => return Ok(remove_empty_folder(&dest)),
         PushAction::Delete => {
             untouched_since(copy, rel)?;
             fs::remove_file(&dest).map_err(|e| io(e, &dest))?;
@@ -193,8 +240,8 @@ fn apply_one(next: &Side, copy: &Side, rel: &Path, act: PushAction) -> Result<bo
             fs::create_dir_all(&dest).map_err(|e| io(e, &dest))?;
         }
         _ => {
-            if folder(copy) && fs::remove_dir(&dest).is_err() {
-                return Ok(false);
+            if folder(copy) && !remove_empty_folder(&dest) {
+                return Err(AfuseError::new(ERR_EINVAL, format!("{} is not empty", dest.display())));
             }
             if folder(copy) {
                 clonefile_readable(&next.abs(rel), &dest)?;
@@ -206,15 +253,27 @@ fn apply_one(next: &Side, copy: &Side, rel: &Path, act: PushAction) -> Result<bo
     Ok(true)
 }
 
+/// Deletions first and deepest first, then the rest from the top down, so a folder and a file can trade places.
+fn in_order(changes: &[(PathBuf, PushAction)]) -> impl Iterator<Item = &(PathBuf, PushAction)> {
+    let is_delete = |c: &&(PathBuf, PushAction)| c.1 == PushAction::Delete;
+    changes.iter().rev().filter(is_delete).chain(changes.iter().filter(move |c| !is_delete(c)))
+}
+
 /// Applies a plan. On any error the files already changed in this copy are put back before returning the error.
 pub(crate) fn apply_push(plan: &PushPlan, base: &Side, next: &Side, copy: &Side, copy_root: &Path, kind: TargetKind) -> Result<(), AfuseError> {
-    let (deletes, puts): (Vec<_>, Vec<_>) = plan.changes.iter().partition(|c| c.1 == PushAction::Delete);
     let mut touched: BTreeSet<PathBuf> = BTreeSet::new();
-    for (rel, act) in deletes.into_iter().rev().chain(puts) {
+    for (rel, act) in in_order(&plan.changes) {
         if let Err(e) = apply_one(next, copy, rel, *act) {
-            if let Ok(now) = Side::load(copy_root, kind) {
-                let back = plan_push(next, base, &now, Some(&touched));
-                for (r, a) in back.changes.iter().filter(|c| touched.contains(&c.0)) {
+            if let Ok(mut now) = Side::load(copy_root, kind) {
+                now.respell(next);
+                now.respell(base);
+                touched.insert(rel.clone());
+                let mut back = plan_push(next, base, &now, Some(&touched));
+                // Gone because of this update, not because the owner deleted it.
+                let lost = back.kept.iter().filter(|(r, why)| *why == "deleted_here" && copy.entries.contains_key(r));
+                back.changes.extend(lost.map(|(r, _)| (r.clone(), PushAction::Add)).collect::<Vec<_>>());
+                back.changes.sort_by(|a, b| a.0.cmp(&b.0));
+                for (r, a) in in_order(&back.changes).filter(|c| touched.contains(&c.0)) {
                     let _ = apply_one(base, &now, r, *a);
                 }
             }

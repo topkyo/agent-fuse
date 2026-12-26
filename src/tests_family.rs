@@ -253,7 +253,93 @@ fn only_real_series_are_offered_for_merging() {
     let sb = ScopedDir::new("series");
     let mk = |names: &[&str]| names.iter().map(|n| { let p = sb.0.join(n); fs::create_dir_all(&p).unwrap(); fs::write(p.join("主图.png"), n).unwrap(); p }).collect::<Vec<_>>();
     assert_eq!(same_series(&mk(&["终稿_v1", "终稿_v2", "终稿_最终版"])).as_deref(), Some("终稿"));
-    assert_eq!(same_series(&mk(&["海报1", "海报2"])).as_deref(), Some("海报"));
+    let posters = mk(&["海报1", "海报2"]);
+    assert_eq!(same_series(&posters), None, "same file names with different contents are separate works");
+    posters.iter().for_each(|p| fs::write(p.join("字体.txt"), "一样").unwrap());
+    assert_eq!(same_series(&posters).as_deref(), Some("海报"));
     assert_eq!(same_series(&mk(&["毕业论文", "旅行照片"])), None);
     assert_eq!(same_series(&mk(&["只有一个"])), None);
+}
+
+#[test]
+fn renaming_only_the_letter_case_never_removes_files_from_copies() {
+    let (s, c) = Studio::new("fam-case");
+    let recase = |from: &str, to: &str| {
+        fs::rename(s.master.join(from), s.master.join("中转")).unwrap();
+        fs::rename(s.master.join("中转"), s.master.join(to)).unwrap();
+    };
+    fs::create_dir_all(s.master.join("Img")).unwrap();
+    fs::write(s.master.join("Img/a.txt"), "a").unwrap();
+    s.push();
+    recase("logo.png", "Logo.PNG");
+    recase("Img", "img");
+    assert!(s.push().iter().all(|r| r.plan.changes.is_empty() && r.plan.kept.is_empty() && r.error.is_none()));
+    assert!(s.list().iter().all(|x| (x.changed_files, x.behind_files) == (0, 0)));
+    fs::write(s.master.join("img/a.txt"), "new").unwrap();
+    fs::write(s.master.join("img/b.txt"), "b").unwrap();
+    s.push();
+    for x in &c {
+        assert_eq!(fs::read(x.path.join("logo.png")).unwrap().len(), 200_000);
+        assert_eq!((read(&x.path.join("Img/a.txt")), read(&x.path.join("Img/b.txt"))), ("new".into(), "b".into()));
+    }
+    undo_push(&s.master, Some(&s.vault), &c[0].id).unwrap();
+    assert!(read(&c[0].path.join("Img/a.txt")) == "a" && !c[0].path.join("Img/b.txt").exists() && c[0].path.join("logo.png").exists());
+}
+
+#[test]
+fn a_file_that_became_a_folder_comes_back_when_the_update_fails() {
+    let (s, c) = Studio::new("fam-swap");
+    // Sorts after the swap below, so the update breaks once the swap is already done.
+    fs::create_dir_all(s.master.join("锁夹")).unwrap();
+    fs::write(s.master.join("锁夹/z"), "z").unwrap();
+    s.push();
+    fs::remove_file(s.master.join("报价.txt")).unwrap();
+    fs::create_dir_all(s.master.join("报价.txt/空")).unwrap();
+    fs::write(s.master.join("报价.txt/明细"), "x").unwrap();
+    fs::write(s.master.join("锁夹/z"), "zz").unwrap();
+    let blocked = c[0].path.join("锁夹");
+    let acl = |flag: &str| assert!(std::process::Command::new("chmod").args([flag, "everyone deny add_file,delete_child"]).arg(&blocked).status().unwrap().success());
+    acl("+a");
+    let r = s.push();
+    acl("-a");
+    assert!(r[0].error.is_some() && read(&c[0].path.join("报价.txt")) == "原价", "the original file must be back");
+    assert!(r[1].error.is_none() && read(&c[1].path.join("报价.txt/明细")) == "x");
+}
+
+#[test]
+fn a_folder_with_own_files_is_not_reported_as_replaced() {
+    let (s, c) = Studio::new("fam-own");
+    fs::write(c[0].path.join("图/旧/我的.txt"), "mine").unwrap();
+    fs::write(c[1].path.join("图/旧/.DS_Store"), "finder").unwrap();
+    fs::remove_dir_all(s.master.join("图/旧")).unwrap();
+    fs::write(s.master.join("图/旧"), "now a file").unwrap();
+    let r = s.push();
+    assert!(r[0].plan.changes.is_empty() && r[0].plan.kept == [(PathBuf::from("图/旧"), "own_file")]);
+    assert_eq!((read(&c[0].path.join("图/旧/a.txt")), read(&c[0].path.join("图/旧/我的.txt"))), ("a".into(), "mine".into()));
+    assert_eq!(read(&c[1].path.join("图/旧")), "now a file");
+}
+
+#[test]
+fn an_update_without_changes_keeps_the_last_one_undoable() {
+    let (s, c) = Studio::new("fam-noop");
+    fs::write(c[0].path.join("logo.png"), "own").unwrap();
+    fs::write(s.master.join("报价.txt"), "新价").unwrap();
+    s.push();
+    fs::write(s.master.join("logo.png"), "master").unwrap();
+    s.push();
+    assert!(s.list()[0].can_undo);
+    undo_push(&s.master, Some(&s.vault), &c[0].id).unwrap();
+    assert_eq!((read(&c[0].path.join("报价.txt")), read(&c[0].path.join("logo.png"))), ("原价".into(), "own".into()));
+}
+
+#[test]
+fn copies_are_never_offered_as_old_versions() {
+    let (s, _) = Studio::new("fam-scan");
+    let out = s.sb.0.join("交付");
+    fs::create_dir_all(&out).unwrap();
+    let made = add_copies(&s.master, Some(&s.vault), None, &out, &["客户 1".into(), "客户 2".into(), "副本 3".into(), "副本 4".into()]).unwrap().copies;
+    assert!(crate::adopt_scan::scan_for_versions(&out, Some(&s.vault), 2).unwrap().is_empty());
+    let picked: Vec<PathBuf> = made.iter().take(2).map(|c| c.path.clone()).collect();
+    let plan = crate::adopt::plan_adoption(&picked, Some(&s.vault), true, true, &mut |_, _| {}).unwrap();
+    assert_eq!(plan.items[0].keep_reasons, ["linked_copy"]);
 }

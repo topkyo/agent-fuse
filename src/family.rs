@@ -206,14 +206,17 @@ pub fn list_copies(workspace: &Path, vault: Option<&Path>) -> Result<Vec<CopySta
     for mut record in fam.records() {
         let state = fam.locate(&mut record);
         if !bases.contains_key(&record.base) {
-            let side = Side::load(&fam.base_root(&record.base)?, fam.kind)?;
+            let mut side = Side::load(&fam.base_root(&record.base)?, fam.kind)?;
+            side.respell(&master);
             let behind = changed_paths(&side, &master).len();
             bases.insert(record.base.clone(), (side, behind));
         }
         let (base, behind_files) = &bases[&record.base];
         let (mut changed_files, mut own_bytes, mut logical_bytes) = (0, 0, 0);
         if state == CopyState::Ok {
-            changed_files = changed_paths(base, &Side::load(&record.path, fam.kind)?).len();
+            let mut mine = Side::load(&record.path, fam.kind)?;
+            mine.respell(base);
+            changed_files = changed_paths(base, &mine).len();
             let w = walk_target(&record.path, fam.kind)?;
             logical_bytes = w.bytes();
             own_bytes = w.files().map(|(rel, _)| private_size(&w.root.join(rel))).sum();
@@ -259,20 +262,23 @@ fn push_one(fam: &Family, rec: &mut CopyRecord, next_id: &str, next: &Side, dry_
         CopyState::Trashed => return Err(AfuseError::new(ERR_ENOENT, "trashed")),
         CopyState::Missing => return Err(AfuseError::new(ERR_ENOENT, "missing")),
     }
-    let base = Side::load(&fam.base_root(&rec.base)?, fam.kind)?;
-    let copy = Side::load(&rec.path, fam.kind)?;
+    let mut base = Side::load(&fam.base_root(&rec.base)?, fam.kind)?;
+    let mut copy = Side::load(&rec.path, fam.kind)?;
+    base.respell(next);
+    copy.respell(&base);
+    copy.respell(next);
     let plan = plan_push(&base, next, &copy, None);
     if dry_run || rec.base == next_id {
         return Ok(plan);
     }
-    let mut undo = String::new();
+    // An update that changes nothing here leaves the last real one undoable.
     if !plan.changes.is_empty() {
-        undo = create_snapshot_fast_dedup_with_vault(&rec.path, fam.vault.as_deref(), BEFORE_PUSH_LABEL)?.0.id;
+        let undo = create_snapshot_fast_dedup_with_vault(&rec.path, fam.vault.as_deref(), BEFORE_PUSH_LABEL)?.0.id;
         apply_push(&plan, &base, next, &copy, &rec.path, fam.kind)?;
         rec.updated_ms = now_ms();
+        rec.prev_base = rec.base.clone();
+        rec.undo_snap = undo;
     }
-    rec.prev_base = if undo.is_empty() { String::new() } else { rec.base.clone() };
-    rec.undo_snap = undo;
     rec.base = next_id.to_string();
     rec.ino = lstat_inode_mode(&rec.path)?.0;
     rec.write(&fam.copies_dir())?;
@@ -295,8 +301,12 @@ pub fn undo_push(workspace: &Path, vault: Option<&Path>, id: &str) -> Result<Pus
         find_single_snap_file(&rec.path, &before_tree).ok_or_else(|| AfuseError::new(ERR_ENOENT, "the saved state is gone"))?
     };
     let before = Side::load(&before_root, fam.kind)?;
-    let (pushed, older) = (Side::load(&fam.base_root(&rec.base)?, fam.kind)?, Side::load(&fam.base_root(&rec.prev_base)?, fam.kind)?);
-    let copy = Side::load(&rec.path, fam.kind)?;
+    let (mut pushed, mut older) = (Side::load(&fam.base_root(&rec.base)?, fam.kind)?, Side::load(&fam.base_root(&rec.prev_base)?, fam.kind)?);
+    let mut copy = Side::load(&rec.path, fam.kind)?;
+    pushed.respell(&before);
+    older.respell(&pushed);
+    copy.respell(&pushed);
+    copy.respell(&before);
     let plan = plan_push(&pushed, &before, &copy, Some(&changed_paths(&older, &pushed)));
     apply_push(&plan, &pushed, &before, &copy, &rec.path, fam.kind)?;
     rec.base = std::mem::take(&mut rec.prev_base);

@@ -202,6 +202,11 @@ pub fn components_equal_canonical(a: &Path, b: &Path) -> bool {
     to_nfd(&a.to_string_lossy()) == to_nfd(&b.to_string_lossy())
 }
 
+/// One key for all spellings of a relative path that a case-insensitive disk treats as the same.
+pub(crate) fn casefold_key(rel: &Path) -> String {
+    to_nfd(&rel.to_string_lossy()).to_lowercase()
+}
+
 /// Checks case-insensitive Unicode NFD equality between two path components.
 pub fn components_equal_casefold_nfd(a: &Path, b: &Path) -> bool {
     to_nfd(&a.to_string_lossy()).to_lowercase() == to_nfd(&b.to_string_lossy()).to_lowercase()
