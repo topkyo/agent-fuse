@@ -63,7 +63,7 @@ xattr -cr /Applications/AgentFuse.app
 | 快照瞬间磁盘增量（`t=0`） | 压缩拷贝对象 | 重复文件副本 | **`0 Bytes` 写时复制（`clonefile(2)`）+ 8 周分层自动留存（最新 `30` 份 + 每日 + 每周）** |
 | 保持活跃终端 `cwd` 根目录 Inode | 是 | 是 | **是（`renamex_np` 原子目录项交换，无需重进目录）** |
 | 物理阻断失控子进程与后台孙进程 | 否 | 否 | **`SIGSTOP` -> `SIGKILL -pgid` 完整进程组收割并自动回滚** |
-| 二进制 / 安装包体积与峰值内存 | 不适用 | `500 MB+` Electron | **`< 1.3 MiB` 单架构裁剪后 CLI（千文件峰值 RSS `2.00 MiB` · 64 MiB 流式哈希 `1.38 MiB`）· `< 5 MiB` 双架构 DMG（单架构 `~2.7 MiB`）** |
+| 二进制 / 安装包体积与峰值内存 | 不适用 | `500 MB+` Electron | **`< 1.3 MiB` 单架构裁剪后 CLI（千文件峰值 RSS `2.00 MiB` · 64 MiB 流式哈希 `1.38 MiB`）· `< 5 MiB` 双架构 DMG** |
 
 命令行计时（`--json` 输出的 `elapsed_us`），预热 1 次后测 20 次取中位数；2026-12-02 用 `afuse 0.6.4` 在上述机器实测，测试时机器上还有其他任务在跑（平均负载约 3.5），快照历史随测试逐轮累积。「删光后恢复」指目录里的文件全部被删后的恢复；「含安全备份」指目录被部分破坏（删 5%、覆盖 1 个文件）后的恢复，此时会先把当前状态存成 `auto:pre-restore` 快照再恢复。含进程启动与退出的端到端耗时约为上述数字的 2 倍。
 
@@ -133,7 +133,7 @@ afuse upgrade --check         # 仅在手动执行时查询 GitHub Releases 新�
 
 ## 安全架构、双轨签名与免责声明
 
-- **纯本地架构与零遥测铁律**：所有快照仅存于同卷外部隔离保险库（`~/.agent-fuse/vault.noindex/<name>-<hash>`，权限 `0700`，排除 Spotlight 索引，内置自吞噬防御以及 `/`、`$HOME`、系统路径、桌面/文稿/下载顶级容器、苹果照片图库（`.photoslibrary`）与符号链接拦截；允许守护其内部的具体子目录或单文件）。零遥测、零文件上传。`afuse` 命令行不会自行联网，`afuse upgrade` 仅在用户手动触发时连接 GitHub Releases；桌面端仅每 24 小时检查一次 GitHub 官方更新（可在设置关闭），授权校验 100% 离线。两条更新路径都先强制校验 SHA-256 摘要再执行原子替换。详见 [`SECURITY.md`](./SECURITY.md)。
+- **纯本地架构与零遥测铁律**：所有快照仅存于同卷外部隔离保险库（`~/.agent-fuse/vault.noindex/<name>-<hash>`，权限 `0700`，排除 Spotlight 索引，内置自吞噬防御以及 `/`、`$HOME`、系统路径、桌面/文稿/下载顶级容器、苹果照片图库（`.photoslibrary`）与符号链接拦截；允许守护其内部的具体子目录或单文件）。零遥测、零文件上传。`afuse` 命令行不会自行联网，`afuse upgrade` 仅在用户手动触发时连接 GitHub Releases；桌面端仅每 24 小时检查一次官方更新（可在设置关闭），授权校验 100% 离线。两条更新路径都先强制校验 SHA-256 摘要再执行原子替换。详见 [`SECURITY.md`](./SECURITY.md)。
 - **macOS Gatekeeper 安装说明**：在切换至 Apple Developer ID 公证证书前，推荐使用 `brew tap topkyo/tap && brew trust topkyo/tap && brew install --cask agent-fuse && xattr -dr com.apple.quarantine /Applications/AgentFuse.app` 一行安装（Homebrew 7 已移除 `--no-quarantine`，并要求先信任第三方 tap）；若手动下载 `.dmg` 拖入 `/Applications`，首次运行前请执行一次 `xattr -cr /Applications/AgentFuse.app`。
 - **免责声明**：`agent-fuse` 是本地 APFS 工作区辅助恢复工具，按“原样（AS IS）”提供，不附带任何明示或暗示担保。核心代码资产请务必保持异地 Git 远端备份。
 

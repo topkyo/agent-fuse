@@ -19,8 +19,8 @@
    - Recursive removal and permission adjustments operate via `O_NOFOLLOW` / `openat` / `fdopendir` / `unlinkat` / `fchmodat(AT_SYMLINK_NOFOLLOW)` primitives and strip `SUID`/`SGID`/sticky bits.
    - Selective path restore (`afuse restore <snap> -- <paths>`) rejects absolute paths, `..` parent traversal segments, and internal `.afuse.tmp.*` staging names.
    - Snapshot metadata (`meta.kv`) is persisted atomically via exclusive `0600` temp file + `fsync` + `rename`, and snapshot IDs are strictly validated against `[A-Za-z0-9_-]` and must match the on-disk snapshot directory name. Vault `flock(2)` locks re-verify `(st_dev, st_ino)` after acquisition to prevent split-brain locks across unlinks.
-3. **Zero Background Network Activity & Verified Updates**:
-   - Neither `afuse` nor `AgentFuse.app` initiates network connections on launch or during background watching.
+3. **One Update Check & Verified Updates**:
+   - `afuse` never goes online on its own. `AgentFuse.app` makes one kind of background request: an update check about once every 24 hours, to `https://agentfuse.topkyo.dev/download/latest.json` first and to GitHub Releases if that fails. It is on by default and can be turned off in Settings. No telemetry is sent and no files are uploaded.
    - Manual CLI self-upgrade (`afuse upgrade`) fetches official GitHub release metadata over HTTPS strictly when invoked by the user, validates both Release API and asset post-redirect URLs, enforces initial `https://github.com/topkyo/agent-fuse/releases/download/...` asset URLs and GitHub CDN post-redirect URLs, verifies the `SHA256SUMS` digest, preflights tar members (`LC_ALL=C tar --numeric-owner -tvzf`, rejecting globs/duplicates/non-regular entries) before extraction, and validates Mach-O/codesign identity (`TeamIdentifier` and `Identifier`, fail-closed when the host binary is signed) inside a `0700` staging directory before atomic replacement.
    - Desktop in-app updates (`AgentFuse.app`) verify HTTPS asset URLs and post-redirect URLs, verify DMG `SHA-256`, mount read-only, validate `CFBundleIdentifier`, enforce monotonic `CFBundleVersion` anti-downgrade checks, and run `codesign --verify --deep --strict` plus `TeamIdentifier` / `Developer ID Application` checks before atomic app swap.
 4. **Process-Group Circuit Breaker Boundary (`afuse guard`)**:
@@ -60,8 +60,8 @@ Please **do NOT open a public GitHub issue** for exploitable security vulnerabil
    - 递归清理与权限修改基于 `O_NOFOLLOW` / `openat` / `fdopendir` / `unlinkat` / `fchmodat(AT_SYMLINK_NOFOLLOW)` 原语实现，并自动剥离 `SUID`/`SGID`/Sticky 特权位。
    - 单文件精准恢复（`afuse restore <snap> -- <paths>`）强制拒绝绝对路径、`..` 父目录穿越以及 `.afuse.tmp.*` 内部暂存路径。
    - 快照元数据（`meta.kv`）通过排他 `0600` 临时文件 + `fsync` + 原子 `rename` 落盘，且元数据 `id` 强制校验仅含 `[A-Za-z0-9_-]` 并必须与磁盘快照子目录名完全一致；保险库 `flock(2)` 获锁后复验 `(st_dev, st_ino)` 防止锁分裂。
-3. **零启动/后台网络请求与校验升级边界**：
-   - `afuse` 与 `AgentFuse.app` 在启动及守护期间均保持 `0` 联网请求。
+3. **只有一种后台联网：检查更新**：
+   - `afuse` 命令行不会自行联网。`AgentFuse.app` 约每 24 小时检查一次更新，先连 `https://agentfuse.topkyo.dev/download/latest.json`，连不上再连 GitHub Releases；默认开启，可在设置关闭。零遥测，不上传任何文件。
    - CLI 按需升级（`afuse upgrade`）仅在用户手动触发时通过 HTTPS 拉取官方发布物，校验 Release API 与下载资产的重定向终址，严格区分初始 `https://github.com/topkyo/agent-fuse/releases/download/...` 资产地址与重定向后 GitHub CDN 地址，完成 `SHA256SUMS` 校验、`LC_ALL=C tar --numeric-owner -tvzf` 预检（拒收通配符、重名与非普通条目），并在 `0700` 暂存目录内完成 Mach-O/代码签名（`TeamIdentifier` 与 `Identifier`，宿主已签名时 Fail-Closed）校验后方可执行原子替换。
    - 桌面端应用内更新（`AgentFuse.app`）执行 HTTPS 与重定向后 URL 白名单校验、DMG `SHA-256` 校验、只读挂载、`CFBundleIdentifier` 匹配、`CFBundleVersion` 单调防降级校验，以及 `codesign --verify --deep --strict` 与 `TeamIdentifier` / `Developer ID Application` 签名链校验后方可原子覆盖。
 4. **进程组熔断器边界（`afuse guard`）**：
