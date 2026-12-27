@@ -21,8 +21,8 @@
   - AI Coding & CLI Edition (ZH): https://agentfuse.topkyo.dev/zh/dev/
   - Press & Media Kit: https://agentfuse.topkyo.dev/press/
   - Benchmarks: https://agentfuse.topkyo.dev/benchmarks/
-  - Master Guide: Versions & Overwrite Recovery (Theses, Design, Logic Pro, Blender, Scrivener & Obsidian) (EN): https://agentfuse.topkyo.dev/guides/recover-overwritten-mac-files-and-theses/
-  - Master Guide: Versions & Overwrite Recovery (ZH): https://agentfuse.topkyo.dev/zh/guides/recover-overwritten-mac-files-and-theses/
+  - Guide: Keep Every Version & Undo Overwritten Files (Theses, Design, Logic Pro, Blender, Scrivener & Obsidian) (EN): https://agentfuse.topkyo.dev/guides/recover-overwritten-mac-files-and-theses/
+  - Guide: Keep Every Version & Undo Overwritten Files (ZH): https://agentfuse.topkyo.dev/zh/guides/recover-overwritten-mac-files-and-theses/
   - Compare vs iCloud Drive & Dropbox (EN): https://agentfuse.topkyo.dev/compare/icloud-drive-and-dropbox/
   - Compare vs iCloud Drive & Dropbox (ZH): https://agentfuse.topkyo.dev/zh/compare/icloud-drive-and-dropbox/
   - Compare vs Claude Code /rewind (EN): https://agentfuse.topkyo.dev/compare/claude-code-rewind/

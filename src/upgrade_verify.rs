@@ -308,7 +308,8 @@ pub(crate) fn probe_staged_version(
         }
         buf
     });
-    let deadline = Instant::now() + Duration::from_secs(3);
+    // macOS checks a new program on its first start, which can take seconds on a slow or busy Mac.
+    let deadline = Instant::now() + Duration::from_secs(15);
     let status = loop {
         match child.try_wait() {
             Ok(Some(st)) => break st,

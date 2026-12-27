@@ -9,8 +9,8 @@
 - AI Coding & CLI Edition (ZH): https://agentfuse.topkyo.dev/zh/dev/
 - Verified APFS Benchmarks: https://agentfuse.topkyo.dev/benchmarks/
 - Press & Media Kit: https://agentfuse.topkyo.dev/press/
-- Master Guide: Versions & Overwrite Recovery (Theses, Design, Logic Pro, Blender, Scrivener & Obsidian) (EN): https://agentfuse.topkyo.dev/guides/recover-overwritten-mac-files-and-theses/
-- Master Guide: Versions & Overwrite Recovery (ZH): https://agentfuse.topkyo.dev/zh/guides/recover-overwritten-mac-files-and-theses/
+- Guide: Keep Every Version & Undo Overwritten Files (Theses, Design, Logic Pro, Blender, Scrivener & Obsidian) (EN): https://agentfuse.topkyo.dev/guides/recover-overwritten-mac-files-and-theses/
+- Guide: Keep Every Version & Undo Overwritten Files (ZH): https://agentfuse.topkyo.dev/zh/guides/recover-overwritten-mac-files-and-theses/
 - Compare: AgentFuse vs iCloud Drive & Dropbox (EN): https://agentfuse.topkyo.dev/compare/icloud-drive-and-dropbox/
 - Compare: AgentFuse vs iCloud Drive & Dropbox (ZH): https://agentfuse.topkyo.dev/zh/compare/icloud-drive-and-dropbox/
 - Compare: AgentFuse vs Claude Code `/rewind` (EN): https://agentfuse.topkyo.dev/compare/claude-code-rewind/
@@ -109,10 +109,10 @@ afuse doctor --json
   - Releases & Downloads: https://github.com/topkyo/agent-fuse/releases/latest
   - Source Repo: https://github.com/topkyo/agent-fuse
 
-## Deep-Dive Comparisons, Master Guide & Benchmarks
+## Deep-Dive Comparisons, Guide & Benchmarks
 - Full AI Reference (`llms-full.txt`): https://agentfuse.topkyo.dev/llms-full.txt
-- Master Guide: Versions & Overwrite Recovery (Theses, Design, Logic Pro, Blender, Scrivener & Obsidian) (EN): https://agentfuse.topkyo.dev/guides/recover-overwritten-mac-files-and-theses/
-- Master Guide: Versions & Overwrite Recovery (ZH): https://agentfuse.topkyo.dev/zh/guides/recover-overwritten-mac-files-and-theses/
+- Guide: Keep Every Version & Undo Overwritten Files (Theses, Design, Logic Pro, Blender, Scrivener & Obsidian) (EN): https://agentfuse.topkyo.dev/guides/recover-overwritten-mac-files-and-theses/
+- Guide: Keep Every Version & Undo Overwritten Files (ZH): https://agentfuse.topkyo.dev/zh/guides/recover-overwritten-mac-files-and-theses/
 - Compare: AgentFuse vs iCloud Drive & Dropbox (EN): https://agentfuse.topkyo.dev/compare/icloud-drive-and-dropbox/
 - Compare: AgentFuse vs iCloud Drive & Dropbox (ZH): https://agentfuse.topkyo.dev/zh/compare/icloud-drive-and-dropbox/
 - AgentFuse vs Claude Code `/rewind` (EN): https://agentfuse.topkyo.dev/compare/claude-code-rewind/

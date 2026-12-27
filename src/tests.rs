@@ -1129,4 +1129,8 @@ impl Drop for ScopedDir {
         compile_dummy_afuse_macho(&bin, "0.9.0");
         assert!(crate::upgrade_verify::probe_staged_version(&bin, Some("0.9.0")).is_ok());
         assert!(crate::upgrade_verify::probe_staged_version(&bin, Some("0.9.1")).is_err());
+        let slow = sb.0.join("slow-afuse");
+        fs::write(&slow, b"#!/bin/sh\nsleep 3.5\necho 'afuse 0.9.0'\n").unwrap();
+        fs::set_permissions(&slow, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+        assert!(crate::upgrade_verify::probe_staged_version(&slow, Some("0.9.0")).is_ok());
     }
