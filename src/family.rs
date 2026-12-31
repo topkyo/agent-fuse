@@ -10,6 +10,8 @@ use crate::manifest::SnapshotMeta;
 use crate::restore_tree::find_single_snap_file;
 use crate::snapshot::{create_snapshot_fast_dedup_unlocked, create_snapshot_fast_dedup_with_vault, resolve_snapshot_id};
 use crate::tree_dedup::walk_target;
+use crate::unicode_norm::{casefold_key, path_starts_with_casefold_nfd};
+use crate::vault::validate_workspace_binding_with_vault;
 use crate::vault::{lock_vault, prepare_live_workspace_vault_with, resolve_workspace_vault_recovery, TargetKind, VaultLock};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -142,14 +144,30 @@ impl Family {
         let found = if fits(&rec.path) {
             rec.path.clone()
         } else {
-            let hit = statfs_info(&self.ws_vault).and_then(|s| fsgetpath(s.fsid, rec.ino)).ok().filter(|p| fits(p));
-            match hit {
-                Some(p) if p.components().any(|c| c.as_os_str() == ".Trash") => return CopyState::Trashed,
-                Some(p) => p,
-                None => return CopyState::Missing,
-            }
+            let Ok(p) = statfs_info(&self.ws_vault).and_then(|s| fsgetpath(s.fsid, rec.ino)) else {
+                return CopyState::Missing;
+            };
+            p
         };
-        let ino = lstat_inode_mode(&found).map(|x| x.0).unwrap_or(rec.ino);
+        let in_trash = |p: &Path| p.components().any(|c| {
+            matches!(casefold_key(Path::new(c.as_os_str())).as_str(), ".trash" | ".trashes")
+        });
+        if in_trash(&found) {
+            return CopyState::Trashed;
+        }
+        let Ok(target) = validate_workspace_binding_with_vault(&found, self.vault.as_deref()) else {
+            return CopyState::Missing;
+        };
+        let found = target.canonical_path;
+        if in_trash(&found) {
+            return CopyState::Trashed;
+        }
+        if target.kind != self.kind || [&self.ws, &self.ws_vault].iter().any(|root| {
+            path_starts_with_casefold_nfd(&found, root) || path_starts_with_casefold_nfd(root, &found)
+        }) {
+            return CopyState::Missing;
+        }
+        let ino = target.ino;
         if found != rec.path || ino != rec.ino {
             if found != rec.path {
                 let _ = crate::relocate::relocate_workspace_vault_with(&rec.path, &found, self.vault.as_deref(), Some(ino));

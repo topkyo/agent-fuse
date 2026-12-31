@@ -8,7 +8,7 @@ Thank you for auditing, testing, or contributing to `agent-fuse` (`afuse`). Beca
 
 1. **Zero External Rust Crates (`[dependencies]` must stay empty)**:
    - `afuse` relies solely on the Rust standard library (`std`) and direct Darwin `libc` FFI bindings (`clonefile(2)`, `renamex_np(2)`, `statfs`, `flock`, `setpgid`, `kill`).
-   - Do not add third-party crates from `crates.io`. Zero supply-chain bloat ensures instant offline builds and a `< 600 KiB` stripped binary.
+   - Do not add third-party crates from `crates.io`. Keep builds offline and the stripped CLI binary `< 1.3 MiB` per-arch.
 2. **Modular `< 400` LOC Limit**:
    - Keep each `.rs` module focused and under `400` lines of code. Never pack multiple statements onto one line with semicolons to game line counts.
 3. **Strict APFS & Workspace Safety Boundaries**:
@@ -46,7 +46,7 @@ cargo test
 
 1. **零外部第三方依赖（`Cargo.toml` 的 `[dependencies]` 必须保持为空）**：
    - `afuse` 仅使用 Rust 标准库（`std`）与 macOS Darwin 内核 `libc` 系统调用绑定（`clonefile(2)`、`renamex_np(2)`、`statfs`、`flock`、`setpgid`、`kill`）。
-   - 严禁引入任何 `crates.io` 第三方包，保障 100% 离线确定性编译、零供应链投毒风险与 `< 600 KiB` 极致体积。
+   - 请勿引入 `crates.io` 第三方包。保持离线编译，命令行程序去除调试符号后单架构体积须 `< 1.3 MiB`。
 2. **单文件 `< 400` 行模块化约束**：
    - 每个源文件职责单一且控制在 `400` 行以内，严禁通过单行塞入多个分号压行作弊。
 3. **严格的 APFS 与工作区安全边界**：
