@@ -21,9 +21,9 @@ fn opt(o: &Option<String>) -> String {
 
 fn report_json(r: &AdoptReport) -> String {
     let items: Vec<String> = r.items.iter().map(|i| format!(
-        "{{\"path\":\"{}\",\"version_ms\":{},\"files\":{},\"logical_bytes\":{},\"reclaim_bytes\":{},\"keep_reasons\":[{}],\"snapshot_id\":{},\"failure\":{}}}",
+        "{{\"path\":\"{}\",\"version_ms\":{},\"files\":{},\"logical_bytes\":{},\"reclaim_bytes\":{},\"keep_reasons\":[{}],\"snapshot_id\":{},\"reused\":{},\"failure\":{}}}",
         json_escape(&i.path.to_string_lossy()), i.version_ms, i.files, i.logical_bytes, i.reclaim_bytes,
-        str_list(&i.keep_reasons), opt(&i.snapshot_id), opt(&i.failure)
+        str_list(&i.keep_reasons), opt(&i.snapshot_id), i.reused, opt(&i.failure)
     )).collect();
     format!("\"kind\":\"{}\",\"reclaim_bytes\":{},\"occupied_bytes\":{},\"elapsed_us\":{},\"items\":[{}]", r.kind.as_str(), r.reclaim_bytes, r.occupied_bytes, r.elapsed_us, items.join(","))
 }

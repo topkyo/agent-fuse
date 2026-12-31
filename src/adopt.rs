@@ -31,6 +31,8 @@ pub struct AdoptItem {
     pub reclaim_bytes: u64,
     pub keep_reasons: Vec<String>,
     pub snapshot_id: Option<String>,
+    /// An older item whose snapshot predates this run must survive undo.
+    pub reused: bool,
     pub failure: Option<String>,
 }
 
@@ -109,6 +111,7 @@ fn load_sources(paths: &[PathBuf], vault: Option<&Path>) -> Result<(TargetKind, 
                 reclaim_bytes: 0,
                 keep_reasons,
                 snapshot_id: None,
+                reused: false,
                 failure: None,
             },
             walk,
@@ -289,8 +292,9 @@ pub fn run_adoption(
     for mut s in sources.into_iter().rev() {
         next_ms = s.item.version_ms.min(next_ms.saturating_sub(1)).max(1);
         match adopt_one(&ws, &ws_vault, &s, kind, next_ms, &mut index, &mut meter) {
-            Ok((id, freed, fp)) => {
+            Ok((id, reused, freed, fp)) => {
                 s.item.snapshot_id = Some(id);
+                s.item.reused = reused;
                 stored_as.push((items.len(), fp));
                 s.item.reclaim_bytes = if s.item.keep_reasons.is_empty() { freed } else { 0 };
             }
@@ -321,7 +325,7 @@ fn adopt_one(
     created_ms: u128,
     index: &mut ContentIndex,
     meter: &mut Meter,
-) -> Result<(String, u64, String), AfuseError> {
+) -> Result<(String, bool, u64, String), AfuseError> {
     let src = &s.item.path;
     let fp = compute_fast_fingerprint(src, kind)?.0;
     let mut private = private_sizes(&s.walk);
@@ -331,7 +335,7 @@ fn adopt_one(
     }
     let differs = |what: String| AfuseError::new(ERR_EINVAL, format!("stored copy differs from the original: {}", what));
     let all = list_snapshots_unlocked(ws_vault)?;
-    let id = if let Some(m) = already_stored(ws_vault, &all, src, &fp) {
+    let (id, reused) = if let Some(m) = already_stored(ws_vault, &all, src, &fp) {
         let tree = ws_vault.join("snapshots").join(&m.id).join("tree");
         let payload = if kind == TargetKind::SingleFile {
             crate::restore_tree::find_single_snap_file(ws, &tree).ok_or_else(|| AfuseError::new(ERR_ENOENT, "stored file is missing"))?
@@ -342,10 +346,10 @@ fn adopt_one(
         meter.add(s.item.logical_bytes);
         verify_same(&s.walk, &stored, meter).map_err(differs)?;
         index.add_tree(&stored);
-        m.id
+        (m.id, true)
     } else {
         let label = version_label(src, kind);
-        store_version(ws, ws_vault, src, kind, &label, created_ms, &mut |cloned| {
+        let stored = store_version(ws, ws_vault, src, kind, &label, created_ms, &mut |cloned| {
             share_blocks(cloned, &private, index, meter);
             if kind == TargetKind::Directory {
                 restore_folder_attributes(&s.walk, &cloned.root);
@@ -356,12 +360,12 @@ fn adopt_one(
                 cloned.root.clone()
             };
             verify_same(&s.walk, &walk_target(&payload, kind)?, meter).map_err(differs)
-        })?
-        .id
+        })?;
+        (stored.id, false)
     };
     if compute_fast_fingerprint(src, kind)?.0 != fp {
         return Err(AfuseError::new(ERR_EINVAL, "the original changed while it was being stored; its folder was left alone"));
     }
     // Whatever the original still owns alone is exactly what emptying the Trash gives back.
-    Ok((id, private_sizes(&s.walk).values().sum(), fp))
+    Ok((id, reused, private_sizes(&s.walk).values().sum(), fp))
 }

@@ -97,14 +97,28 @@ fn merge_keeps_every_version_exact_and_really_shares_blocks() {
 }
 
 #[test]
-fn repeating_a_merge_adds_nothing_and_reports_the_same() {
+fn repeating_a_merge_reuses_the_same_snapshots_and_preserves_marks() {
     let sb = ScopedDir::new("adopt-again");
     let (paths, vault) = pile(&sb);
     let first = run_adoption(&paths, Some(&vault), false, &mut quiet()).unwrap();
+    assert_all_ready(&first);
+    assert!(first.items.iter().all(|item| !item.reused));
+    let live = paths.last().unwrap();
+    let id = first.items[0].snapshot_id.as_deref().unwrap();
+    let memo = "客户确认的是本版";
+    crate::lineage::mark_snapshot_with_vault(live, Some(&vault), id, Some("sent"), Some(memo)).unwrap();
     let again = run_adoption(&paths, Some(&vault), false, &mut quiet()).unwrap();
     assert_all_ready(&again);
+    assert_eq!(again.items.len(), paths.len());
+    for (old, item) in first.items.iter().zip(&again.items).take(paths.len() - 1) {
+        assert!(item.reused);
+        assert_eq!(item.snapshot_id, old.snapshot_id);
+    }
     assert_eq!(first.reclaim_bytes, again.reclaim_bytes);
-    assert_eq!(list_snapshots_with_vault(&paths[3], Some(&vault)).unwrap().len(), 4);
+    let snaps = list_snapshots_with_vault(live, Some(&vault)).unwrap();
+    assert_eq!(snaps.len(), 4);
+    let marked = snaps.iter().find(|m| m.id == id).unwrap();
+    assert_eq!((marked.stage.as_deref(), marked.memo.as_deref()), (Some("sent"), Some(memo)));
 }
 
 #[test]
