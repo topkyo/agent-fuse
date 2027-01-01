@@ -6,9 +6,9 @@
 - **Product**: AgentFuse (`afuse` CLI + `AgentFuse.app` macOS menu-bar app)
 - **Current Version**: `v0.7.0` (GitHub Release `v0.7.0`, built on GitHub Actions `macos-15`)
 - **Platform**: macOS 12.0+ on local APFS volumes (Universal binary: Apple Silicon `arm64` + Intel `x86_64`)
-- **Universal DMG**: See GitHub Release `v0.7.0` for the size of `AgentFuse-0.7.0-macos.dmg`.
-- **DMG SHA-256**: See `AgentFuse-0.7.0-macos.dmg.sha256` in that release or `Casks/agent-fuse.rb` for the same version.
-- **CLI Tarball**: See GitHub Release `v0.7.0` for the size of `afuse-macos-universal.tar.gz` and `SHA256SUMS.txt` for its SHA-256.
+- **Universal DMG**: `AgentFuse-0.7.0-macos.dmg` `4.63 MiB` (`4,858,128 B`, about 4.9 MB in Finder)
+- **DMG SHA-256**: `c0fd15c8bee3cca0ad3fbe38db9558b76cda0a96cd0d78653cee7eef6dcc5829`
+- **CLI Tarball**: `afuse-macos-universal.tar.gz` (`1,162,391 B`), SHA-256 `3886eb96d5fdb9653bc5c0745e73477f8764b3edf5145517de6ae89c9d0d7e7f`
 - **Core Syscalls**: `clonefile(2)` (0-Byte APFS snapshots at `t=0`), `renamex_np(..., RENAME_SWAP)` (in-place rollback preserving terminal `cwd` Inode), `fsgetpath` (Finder Trash duplicate cleanup with macOS Full Disk Access), `FSEvents` (`kFSEventStreamCreateFlagWatchRoot`), `posix_spawnp(POSIX_SPAWN_SETPGROUP)` (CLI-only process-group circuit breaker)
 - **Pricing & Licensing**:
   - **MIT CLI (`afuse`)**: `$0` forever (open source, 0 external Rust crates)
